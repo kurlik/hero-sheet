@@ -63,7 +63,9 @@ if ('serviceWorker' in navigator && location.protocol !== 'file:' && !window.LH_
   window.addEventListener('load', async () => {
     try {
       const reg = await navigator.serviceWorker.register('./sw.js');
-      const offer = w => { if (w && navigator.serviceWorker.controller) { S.ui.update = w; emit(); } };
+      // Обновление — только если рядом есть прежний работающий SW. Первая установка не в счёт
+      // (в Safari событие «installed» может прийти, когда новый SW уже взял страницу).
+      const offer = w => { if (w && navigator.serviceWorker.controller && reg.active && reg.active !== w) { S.ui.update = w; emit(); } };
       if (reg.waiting) offer(reg.waiting);
       reg.addEventListener('updatefound', () => {
         const w = reg.installing;

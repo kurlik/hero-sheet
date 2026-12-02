@@ -61,7 +61,7 @@
 
 /* ---------- основа ---------- */
 *, *::before, *::after { box-sizing: border-box; }
-html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; touch-action: manipulation; background: var(--bg); }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; touch-action: manipulation; background: var(--bg); scrollbar-gutter: stable; }  /* полоса прокрутки не меняет ширину — вид блоков не дёргается */
 body {
   margin: 0; min-height: 100dvh; font: 400 1rem/1.4 var(--font); color: var(--tx); background: var(--bg);
   -webkit-tap-highlight-color: transparent; -webkit-font-smoothing: antialiased; overscroll-behavior-y: none;
@@ -138,6 +138,9 @@ img { display: block; }
 .tab:active .ic { transform: scale(.9); }
 
 /* ---------- раскладка ---------- */
+.panes.one { overflow-x: clip; }
+.panes.one .pane.sw-r .pane-in { animation: sw-in-r .24s ease-out both; }
+.panes.one .pane.sw-l .pane-in { animation: sw-in-l .24s ease-out both; }
 .panes.one .pane { padding: 14px var(--gut-r) calc(96px + env(safe-area-inset-bottom)) var(--gut); }
 .pane-in { max-width: 680px; margin: 0 auto; animation: fade-up .22s ease both; }
 html.wide, html.wide body { height: 100%; overflow: hidden; }
@@ -650,6 +653,8 @@ html.kb-open .sheet-f { padding-bottom: 10px; }
 .storage-err { position: fixed; z-index: 30; left: 12px; right: 12px; top: calc(var(--tb-h) + 8px); display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border-radius: 14px; background: var(--red); color: #fff; font-size: .875rem; line-height: 1.4; box-shadow: var(--shadow); }
 
 /* ---------- движение ---------- */
+@keyframes sw-in-r { from { opacity: 0; transform: translateX(28px); } to { opacity: 1; transform: none; } }
+@keyframes sw-in-l { from { opacity: 0; transform: translateX(-28px); } to { opacity: 1; transform: none; } }
 @keyframes fade-up { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 @keyframes pop-in { from { opacity: 0; transform: scale(.9); } to { opacity: 1; transform: none; } }
 @keyframes toast-in { from { opacity: 0; transform: translate(-50%, 14px) scale(.97); } to { opacity: 1; transform: translate(-50%, 0); } }

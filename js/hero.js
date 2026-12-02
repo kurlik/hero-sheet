@@ -143,9 +143,10 @@ function Block({ b, edit }) {
     };
     measure();
     if (!window.ResizeObserver) return;
-    const ro = new ResizeObserver(measure);
+    let raf = 0;
+    const ro = new ResizeObserver(() => { cancelAnimationFrame(raf); raf = requestAnimationFrame(measure); });
     ro.observe(el);
-    return () => ro.disconnect();
+    return () => { cancelAnimationFrame(raf); ro.disconnect(); };
   }, [fixed, edit]);
   // Своя высота: что не влезло, листается внутри; снизу тень, пока есть что листать
   useLayoutEffect(() => {
@@ -157,9 +158,10 @@ function Block({ b, edit }) {
     };
     upd();
     el.addEventListener('scroll', upd, { passive: true });
-    const ro = window.ResizeObserver ? new ResizeObserver(upd) : null;
+    let raf = 0;
+    const ro = window.ResizeObserver ? new ResizeObserver(() => { cancelAnimationFrame(raf); raf = requestAnimationFrame(upd); }) : null;
     if (ro) { ro.observe(el); if (el.firstElementChild) ro.observe(el.firstElementChild); }
-    return () => { el.removeEventListener('scroll', upd); if (ro) ro.disconnect(); };
+    return () => { cancelAnimationFrame(raf); el.removeEventListener('scroll', upd); if (ro) ro.disconnect(); };
   });
   const onDropBlock = (from, to) => change(hh => moveIn(hh.blocks, from, to), 'Блок перемещён');
   const del = () => change(hh => { hh.blocks = hh.blocks.filter(x => x.id !== b.id); }, `Блок «${b.title || T.title}» удалён`);
@@ -292,9 +294,10 @@ function useWidth(ref) {
     if (!el) return;
     setW(el.clientWidth);
     if (!window.ResizeObserver) return;
-    const ro = new ResizeObserver(() => setW(el.clientWidth));
+    let raf = 0;
+    const ro = new ResizeObserver(() => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => setW(el.clientWidth)); });
     ro.observe(el);
-    return () => ro.disconnect();
+    return () => { cancelAnimationFrame(raf); ro.disconnect(); };
   }, []);
   return w;
 }

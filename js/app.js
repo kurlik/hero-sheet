@@ -82,6 +82,67 @@ function goTab(t) {
   setTab(t);
 }
 
+// Свайп влево/вправо в любом месте экрана листает вкладки по кругу (только телефон)
+const reduceMQ = window.matchMedia('(prefers-reduced-motion: reduce)');
+const SW = { on: false, sx: 0, sy: 0, dx: 0, t0: 0, axis: '', el: null };
+let swipeIn = 0, swallowUntil = 0;
+function swipeOk(tg) {
+  if (S.ui.wide || S.ui.edit || S.ui.sheet || !hero()) return false;
+  if (!tg || !tg.closest || !tg.closest('.panes.one')) return false;
+  if (tg.closest('input, textarea, select, [contenteditable="true"], .no-swipe, .stepper, .grip, .blk-rs')) return false;
+  if (window.getSelection && String(window.getSelection())) return false;
+  for (let q = tg; q && !q.classList.contains('panes'); q = q.parentElement) {
+    const o = getComputedStyle(q).overflowX;
+    if ((o === 'auto' || o === 'scroll') && q.scrollWidth > q.clientWidth + 1) return false;
+  }
+  return true;
+}
+function swipePlace(dx, anim) {
+  const el = SW.el; if (!el) return;
+  if (reduceMQ.matches) dx = 0;
+  el.style.transition = anim ? 'transform .18s ease-out, opacity .18s ease-out' : 'none';
+  el.style.transform = dx ? `translateX(${dx}px)` : '';
+  el.style.opacity = dx ? String(Math.max(.55, 1 - Math.abs(dx) / (innerWidth * 1.4))) : '';
+}
+function initSwipe() {
+  document.addEventListener('touchstart', e => {
+    if (SW.on && SW.axis === 'x') swipePlace(0, true);   // второй палец посреди свайпа — экран на место
+    SW.on = false;
+    if (e.touches.length !== 1) return;
+    const t = e.touches[0];
+    if (t.clientX < 20 || t.clientX > innerWidth - 20 || !swipeOk(e.target)) return;   // края — жест «Назад» системы
+    Object.assign(SW, { on: true, sx: t.clientX, sy: t.clientY, dx: 0, t0: Date.now(), axis: '', el: document.querySelector('.panes.one > .pane') });
+  }, { passive: true });
+  document.addEventListener('touchmove', e => {
+    if (!SW.on) return;
+    if (e.touches.length > 1) { SW.on = false; swipePlace(0, true); return; }
+    const t = e.touches[0], mx = t.clientX - SW.sx, my = t.clientY - SW.sy;
+    if (!SW.axis) {
+      if (Math.abs(mx) < 10 && Math.abs(my) < 10) return;
+      SW.axis = Math.abs(mx) > Math.abs(my) * 1.2 ? 'x' : 'y';
+      if (SW.axis !== 'x') { SW.on = false; return; }
+    }
+    if (e.cancelable) e.preventDefault();
+    SW.dx = mx; swipePlace(mx * .6, false);
+  }, { passive: false });
+  const end = () => {
+    if (!SW.on) return; SW.on = false;
+    if (SW.axis !== 'x') return;
+    const dx = SW.dx, v = Math.abs(dx) / Math.max(1, Date.now() - SW.t0);
+    swallowUntil = Date.now() + 400;
+    if (!(Math.abs(dx) > 30 && (Math.abs(dx) > innerWidth * .22 || v > .5))) { swipePlace(0, true); return; }
+    swipePlace(0, false);
+    const keys = TABS.map(t => t[0]), i = Math.max(0, keys.indexOf(S.ui.tab)), dir = dx < 0 ? 1 : -1;
+    swipeIn = dir;
+    goTab(keys[(i + dir + keys.length) % keys.length]);
+  };
+  document.addEventListener('touchend', end);
+  document.addEventListener('touchcancel', end);
+  // касание, ставшее свайпом, не нажимает кнопку под пальцем
+  document.addEventListener('click', e => { if (Date.now() < swallowUntil) { e.preventDefault(); e.stopPropagation(); } }, true);
+}
+initSwipe();
+
 function TabBar() {
   return html`
     <nav class="tabbar" aria-label="Разделы">
@@ -159,6 +220,12 @@ export function App() {
   useEffect(() => { watchHealth(); });
   useLayoutEffect(() => {
     if (!S.ui.wide && !S.ui.xwide) window.scrollTo(0, scrollMemo[tab] || 0);
+    const el = swipeIn && document.querySelector('.panes.one > .pane');
+    if (el) {   // новая вкладка въезжает с той стороны, откуда листали
+      el.classList.add(swipeIn > 0 ? 'sw-r' : 'sw-l');
+      setTimeout(() => el.classList.remove('sw-r', 'sw-l'), 320);
+    }
+    swipeIn = 0;
   }, [tab, h && h.id]);
   useEffect(() => {
     document.documentElement.classList.toggle('editing', !!S.ui.edit);

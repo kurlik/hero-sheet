@@ -351,6 +351,34 @@ const check = (name, cond, extra = '') => { all++; if (cond) ok++; console.log(`
   await p.goBack(); await wait(350);
   check('«Назад» закрывает шторку', await count('.sheet') === 0);
 
+  // ---- свайпы между вкладками ----
+  const swipe = (sel, x0, y0, x1, y1) => p.evaluate(([sel, x0, y0, x1, y1]) => {
+    const tg = document.querySelector(sel);
+    const fire = (type, x, y, on) => {
+      const e = new Event(type, { bubbles: true, cancelable: true });
+      Object.defineProperty(e, 'touches', { value: on ? [{ identifier: 1, target: tg, clientX: x, clientY: y }] : [] });
+      tg.dispatchEvent(e);
+    };
+    fire('touchstart', x0, y0, true);
+    for (let k = 1; k <= 6; k++) fire('touchmove', x0 + (x1 - x0) * k / 6, y0 + (y1 - y0) * k / 6, true);
+    fire('touchend', x1, y1, false);
+  }, [sel, x0, y0, x1, y1]);
+  const onTab = async () => { await wait(450); return txt('.tabbar .tab.on'); };
+  await tab('Герой');
+  await swipe('.hero-pane', 300, 420, 140, 430);
+  check('свайп влево: Герой → Навыки', await onTab() === 'Навыки');
+  await swipe('.pane-in', 120, 420, 290, 410);
+  check('свайп вправо: Навыки → Герой', await onTab() === 'Герой');
+  await swipe('.hero-pane', 120, 420, 290, 410);
+  check('свайп по кругу: Герой → Записи', await onTab() === 'Записи');
+  await swipe('.pane-in', 200, 420, 180, 420);
+  check('короткое движение не листает', await onTab() === 'Записи');
+  await swipe('.pane-in', 200, 300, 260, 520);
+  check('прокрутка вниз не листает', await onTab() === 'Записи');
+  await swipe('.pane-in', 8, 420, 200, 420);
+  check('от самого края не листает (жест «Назад»)', await onTab() === 'Записи');
+  await tab('Герой');
+
   // ---- без интернета ----
   if (BROWSER === 'chromium') {
     await p.evaluate(() => navigator.serviceWorker.ready);
