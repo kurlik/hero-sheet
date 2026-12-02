@@ -20,7 +20,8 @@ const check = (name, cond, extra = '') => { all++; if (cond) ok++; console.log(`
   const p = await ctx.newPage();
   const errs = [];
   p.on('pageerror', e => errs.push(e.message));
-  p.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
+  // Safari пишет в консоль, что не знает interactive-widget из viewport (это нужно Android): не ошибка страницы
+  p.on('console', m => { if (m.type() === 'error' && !/Viewport argument key/.test(m.text())) errs.push(m.text()); });
   const wait = (ms = 280) => p.waitForTimeout(ms);
   const txt = async sel => ((await p.locator(sel).first().textContent()) || '').replace(/\s+/g, ' ').trim();
   const count = sel => p.locator(sel).count();
@@ -32,7 +33,8 @@ const check = (name, cond, extra = '') => { all++; if (cond) ok++; console.log(`
 
   await p.goto(BASE);
   await p.waitForSelector('.welcome');
-  check('первый запуск: экран приветствия', await count('.welcome h1') === 1);
+  const wh = await count('.welcome h1');
+  check('первый запуск: экран приветствия', wh === 1, wh + ' заголовков; ' + (await p.locator('#app').innerHTML()).slice(0, 300));
 
   // ---- герой и профиль ----
   await tap('text=Создать героя');
