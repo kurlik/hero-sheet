@@ -17,9 +17,9 @@ const hero = {
     ] },
     { id: 'b2', type: 'conds', w: 6, title: 'Состояния', items: [{ id: 'c1', name: 'Концентрация' }, { id: 'c2', name: 'Отравлена' }] },
     { id: 'b3', type: 'stats', title: 'Характеристики', items: [
-      { id: 's1', name: 'Сила', value: '10', sub: '+0', note: '' }, { id: 's2', name: 'Ловкость', value: '18', sub: '+4', note: 'Спасбросок с владением' },
-      { id: 's3', name: 'Телосложение', value: '14', sub: '+2', note: '' }, { id: 's4', name: 'Интеллект', value: '12', sub: '+1', note: '' },
-      { id: 's5', name: 'Мудрость', value: '16', sub: '+3', note: '' }, { id: 's6', name: 'Харизма', value: '8', sub: '-1', note: '' },
+      { id: 's1', name: 'Сила', value: '10', sub: '', note: '' }, { id: 's2', name: 'Ловкость', value: '16', sub: '+2', note: 'Спасбросок с владением. +2 от расы' },
+      { id: 's3', name: 'Телосложение', value: '14', sub: '+2', plus: false, note: 'Пометка: модификатор' }, { id: 's4', name: 'Интеллект', value: '12', sub: '', note: '' },
+      { id: 's5', name: 'Мудрость', value: '15', sub: '+1', note: '' }, { id: 's6', name: 'Харизма', value: '8', sub: '', note: '' },
     ] },
     { id: 'b4', type: 'stats', w: 6, title: 'Бой', items: [
       { id: 's7', name: 'КД', value: '15', sub: '', note: 'Кожаный доспех + Лов' }, { id: 's8', name: 'Инициатива', value: '+4', sub: '', note: '' },

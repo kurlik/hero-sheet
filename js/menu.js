@@ -2,7 +2,7 @@
 import { html, useState, useRef } from './vendor/preact-htm.js';
 import {
   S, hero, settings, setSetting, openSheet, pushPage, closeSheet, backPage, createHero, switchHero, duplicateHero, deleteHero,
-  moveHero, heroFileText, fileName, parseHeroFile, importHeroes, markBackup, toast, buzz,
+  moveHero, heroFileText, fileName, parseHeroFile, importHeroes, markBackup, toast, buzz, change,
 } from './store.js';
 import { Icon, Frame, Segmented, Toggle, Grip, registerSheet, primeKeyboard } from './ui.js';
 import { Portrait, subtitle } from './hero.js';
@@ -118,10 +118,45 @@ function MenuSheet({ depth }) {
         <div class="menu-cap">Приложение</div>
         ${!S.ui.standalone ? html`<${Row} icon="smartphone" label="Установить на телефон" hint="Значок на главном экране, работа без интернета" go onClick=${() => pushPage('install')} />` : null}
         <${Row} icon="info" label="Где хранятся данные" hint=${S.index.persist ? 'На этом устройстве, хранилище надёжное' : 'Только на этом устройстве'} go onClick=${() => pushPage('about')} />
+        ${h ? html`<${Row} icon="clock" label="Журнал изменений" hint="Что и когда менялось у героя" go onClick=${() => pushPage('journal')} />` : null}
       </div>
     <//>`;
 }
 registerSheet('menu', MenuSheet);
+
+// ---------- журнал: в самом низу меню, чтобы не мешал за столом ----------
+const hm = t => new Date(t).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
+function dayLabel(t) {
+  const d = new Date(t), now = new Date(), y = new Date(now);
+  y.setDate(now.getDate() - 1);
+  if (d.toDateString() === now.toDateString()) return 'Сегодня';
+  if (d.toDateString() === y.toDateString()) return 'Вчера';
+  return d.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', year: d.getFullYear() === now.getFullYear() ? undefined : 'numeric' });
+}
+function JournalSheet({ depth }) {
+  const h = hero();
+  const log = (h && h.log) || [];
+  const days = [];
+  [...log].reverse().forEach(e => {
+    const d = dayLabel(e.t);
+    if (!days.length || days[days.length - 1][0] !== d) days.push([d, []]);
+    days[days.length - 1][1].push(e);
+  });
+  return html`
+    <${Frame} title="Журнал изменений" sub=${h ? h.name || 'Без имени' : ''} depth=${depth}
+      foot=${html`${log.length ? html`<button class="btn ghost danger" onClick=${() => change(hh => { hh.log = []; }, 'Журнал очищен')}><${Icon} n="trash-2" /> Очистить</button>` : null}<button class="btn primary grow" onClick=${() => closeSheet()}>Готово</button>`}>
+      ${!days.length ? html`<p class="hint">Пока пусто. Сюда попадают изменения шкал, чисел на плитках, денег, количества вещей и состояний.</p>` : days.map(([d, list]) => html`
+        <div class="jr-day" key=${d}>${d}</div>
+        <div class="list-card jr">
+          ${list.map((e, i) => html`
+            <div class="jr-row" key=${e.t + ':' + i}>
+              <span class="jr-t">${hm(e.t)}</span>
+              <span class="jr-x">${e.x}${e.a || e.b ? html`<span class="jr-v"> ${e.a} → <b>${e.b}</b></span>` : null}</span>
+            </div>`)}
+        </div>`)}
+    <//>`;
+}
+registerSheet('journal', JournalSheet);
 
 // ---------- герои ----------
 function HeroesSheet({ depth }) {

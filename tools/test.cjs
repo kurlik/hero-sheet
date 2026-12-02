@@ -62,7 +62,12 @@ const check = (name, cond, extra = '') => { all++; if (cond) ok++; console.log(`
   await tap('.chip:has-text("по D&D")');
   check('подсказка D&D подставила +1', (await p.locator('.inp-row .inp').inputValue()) === '+1');
   await done();
-  check('плитка: СИЛА 12 +1', (await txt('.tile')).replace(/\s/g, '') === 'Сила12+1', await txt('.tile'));
+  check('плитка: СИЛА 12 +1 (D&D — пометка)', (await txt('.tile')).replace(/\s/g, '') === 'Сила12+1', await txt('.tile'));
+  await tap('.tile');
+  await tap('.seg-sm button:has-text("Складывать")');
+  check('прибавка: в шторке «На плитке: 13 (12 + 1)»', (await txt('.field-note')) === 'На плитке: 13 (12 + 1)', await txt('.field-note'));
+  await done();
+  check('плитка показывает сумму 13 и мелко «12 + 1»', (await txt('.tile .tile-v')) === '13' && (await txt('.tile .tile-s')) === '12 + 1', await txt('.tile'));
   const tw = await p.locator('.tile').first().evaluate(t => t.getBoundingClientRect().width / t.closest('.tiles').getBoundingClientRect().width);
   check('плитки по 3 в ряд на телефоне', tw > 0.28 && tw < 0.36, tw.toFixed(2));
   await tap('.add-block');
@@ -226,16 +231,63 @@ const check = (name, cond, extra = '') => { all++; if (cond) ok++; console.log(`
   await drag(0, 90);
   const s2 = await span();
   check('уголок вниз: своя высота', s2.endsWith('fixed'), s2);
-  await tap('.blk-cell [aria-label="Высота по содержимому"]');
-  check('«Высота по содержимому» возвращает авто', !(await span()).endsWith('fixed'));
+  check('после уголка можно «Отменить»', (await txt('.toast')).includes('Размер блока изменён'));
+  await cell0.locator('[aria-label="Настроить блок"]').click(); await wait();
+  check('шестерёнка открывает настройку блока', (await txt('.sheet-sub')) === 'Настройка блока');
+  await tap('.sheet .seg button:has-text("По содержимому")');
+  check('«По содержимому» возвращает авто', !(await span()).endsWith('fixed'));
+  await done();
+
+  // ---- вид блока: от размера и вручную ----
+  const trCell = p.locator('.blk-cell:has(.blk-tracks)').first();
+  const cfg = async (cell, ...btns) => { await cell.locator('[aria-label="Настроить блок"]').click(); await wait(); for (const b of btns) await tap(`.sheet .seg button:text-is("${b}")`); await done(); };
+  await cfg(trCell, '⅓');
+  check('шкалы в узком блоке сами стали кольцами', await count('.blk-tracks .ring-box') >= 2 && await count('.blk-tracks .trk') === 0);
+  await cfg(trCell, 'Вся', 'Тонкие');
+  check('вид «Тонкие» закреплён: без кнопок урона', await count('.blk-tracks .tracks.slim') === 1 && await count('.blk-tracks .trk-acts') === 0);
+  await cfg(trCell, 'Числа');
+  check('вид «Числа»', await count('.blk-tracks .minis.num .mini') >= 2);
+  await cfg(trCell, 'Авто');
+  check('«Авто» во всю ширину — полные полосы', await count('.blk-tracks .trk-acts') === 0 && await count('.blk-tracks .trk') >= 2);
+  const cdCell = p.locator('.blk-cell:has(.blk-conds)').first();
+  await cfg(cdCell, 'Счётчик');
+  check('состояния счётчиком', (await txt('.cond-count b')) === '1');
+  await cfg(cdCell, 'Авто');
+
+  // ---- перенос шкалы в отдельный блок и обратно ----
+  const trTitle = await trCell.locator('.blk-title-in').inputValue();
+  await tap('.blk-tracks .trk-pips .trk-label');
+  check('в настройке шкалы есть выбор блока', await count('.sheet .chip:has-text("Отдельный блок")') === 1);
+  await tap('.sheet .chip:has-text("Отдельный блок")');
+  const lone = p.locator('.blk-cell:has(.blk-tracks)').nth(1);
+  check('вынесено: второй блок шкал в треть ширины', await count('.blk-tracks') === 2 && (await lone.evaluate(c => getComputedStyle(c).gridColumnStart)) === 'span 4');
+  await lone.locator('.mini, .trk-label, .trk-main').first().click(); await wait();
+  await tap(`.sheet .chip:has-text("${trTitle || 'Шкалы'}")`);
+  check('возвращено: пустой отдельный блок исчез', await count('.blk-tracks') === 1 && await count('.trk-pips') === 1);
+
+  // ---- сбросить раскладку ----
+  const colsNow = () => p.locator('.blk-cell').evaluateAll(cs => cs.map(c => getComputedStyle(c).gridColumnStart).join(','));
+  await cfg(trCell, '½');
+  const layout0 = await colsNow();
+  await tap('.reset-layout');
+  check('«Сбросить раскладку»: все блоки во всю ширину', (await p.locator('.blk-cell').evaluateAll(cs => cs.every(c => getComputedStyle(c).gridColumnStart === 'span 12'))));
+  await undo();
+  check('«Отменить» вернул раскладку', (await colsNow()) === layout0 && layout0.includes('span 6'), layout0);
   await tap('.topbar .btn.primary');
   check('режим правки выключен', await count('.topbar.editing') === 0);
 
   // ---- сохранение ----
   await p.reload(); await p.waitForSelector('.topbar'); await wait(400);
   check('после перезагрузки: имя', await txt('.hero-name') === 'Лира');
-  check('после перезагрузки: ширина блока сохранилась', (await p.locator('.blk-cell').first().evaluate(c => getComputedStyle(c).gridColumnStart)) === "span 6");
+  check('после перезагрузки: раскладка сохранилась', (await colsNow()) === layout0, await colsNow());
   check('после перезагрузки: кружки и состояние', await count('.trk-pips .pip.on') === 3 && await count('.cond:not(.add)') === 1);
+
+  // ---- журнал в самом низу меню ----
+  await tap('[aria-label="Меню"]');
+  await tap('.menu-row:has-text("Журнал изменений")');
+  const jr = await p.locator('.jr-row').allTextContents();
+  check('журнал: есть записи про здоровье и состояние', jr.some(x => /Здоровье/.test(x) && /→/.test(x)) && jr.some(x => /Наложено|Снято/.test(x)), jr.slice(0, 4).join(' | '));
+  await tap('.sheet-h [aria-label="Закрыть"]');
 
   // ---- несколько героев ----
   await tap('[aria-label="Меню"]');

@@ -69,6 +69,29 @@ const OVERFLOW = () => {
     await p.click('.hero-head'); await snap('sheet-profile', false);
     await p.click('text=Сменить портрет'); await snap('sheet-portrait', false); await close();
     await p.click('[aria-label^="Правка листа"]'); await snap('hero-edit'); await p.click('.topbar .btn.primary'); await p.waitForTimeout(250);
+    // виды блоков: кольцо здоровья отдельным виджетом, узкие состояния и «Бой», тонкие шкалы, кольца и числа, журнал
+    await p.evaluate(() => {
+      const k = Object.keys(localStorage).find(x => x.startsWith('lh:hero:'));
+      const h = JSON.parse(localStorage.getItem(k));
+      const by = id => h.blocks.find(b => b.id === id);
+      const tr = by('b1').items;
+      h.blocks.unshift({ id: 'w1', type: 'tracks', title: 'Здоровье', w: 4, h: 0, view: 'auto', bare: true, items: [{ ...tr[0], id: 'w1t' }] });
+      by('b2').w = 4; by('b4').w = 4; by('b1').w = 7; by('b5').w = 5;
+      h.blocks.push({ id: 'w2', type: 'tracks', title: 'Кольца', w: 12, h: 0, view: 'ring', bare: false, items: tr.map(t => ({ ...t, id: t.id + 'r' })) });
+      h.blocks.push({ id: 'w3', type: 'tracks', title: 'Числа', w: 6, h: 0, view: 'num', bare: false, items: tr.map(t => ({ ...t, id: t.id + 'n' })) });
+      h.blocks.push({ id: 'w4', type: 'note', title: 'Своя высота', w: 6, h: 14, view: 'auto', bare: false, text: 'Длинная заметка.\nВторая строка.\nТретья строка.\nЧетвёртая строка.\nПятая.' });
+      const t = Date.now();
+      h.log = [{ t: t - 7200e3, k: 'tw1t', x: 'Здоровье', a: '44', b: '31' }, { t: t - 3600e3, k: 'c1', x: 'Наложено: Отравлена', a: '', b: '' },
+        { t: t - 600e3, k: 'mg', x: 'Золото', a: '120', b: '95' }, { t: t - 60e3, k: 'ix', x: 'Стрелы', a: '×20', b: '×18' }];
+      localStorage.setItem(k, JSON.stringify(h));
+    });
+    await p.reload(); await p.waitForSelector('.topbar'); await p.waitForTimeout(450);
+    await snap('hero-widgets');
+    await p.click('[aria-label^="Правка листа"]'); await snap('hero-widgets-edit');
+    await p.click('[aria-label="Настроить блок"] >> nth=0'); await snap('sheet-block-cfg', false); await close();
+    if (await p.locator('.topbar.editing').count()) { await p.click('.topbar .btn.primary'); await p.waitForTimeout(250); }
+    await p.click('.cond-count'); await snap('sheet-conds-list', false); await close();
+    await p.click('[aria-label="Меню"]'); await p.click('.menu-row:has-text("Журнал изменений")'); await snap('sheet-journal', false); await close();
     await tab('Навыки'); await snap('skills');
     await p.click('.row-main >> nth=1'); await snap('sheet-skill', false); await close();
     await tab('Сумка'); await snap('bag');

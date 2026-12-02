@@ -1,6 +1,6 @@
 // Состояние приложения, сохранение на устройстве, отмена, файлы героев.
 import { useState, useEffect } from './vendor/preact-htm.js';
-import { uid, newHero, normalizeHero } from './model.js';
+import { uid, newHero, normalizeHero, TRACK_KINDS, statView } from './model.js';
 
 const K_INDEX = 'lh:index';
 const K_HERO = 'lh:hero:';
@@ -87,7 +87,9 @@ export function change(fn, undoText) {
   const h = hero();
   if (!h) return;
   const snap = undoText ? JSON.stringify(h) : null;
+  const before = watch(h);
   fn(h);
+  journal(h, before, watch(h));
   h.updated = Date.now();
   dirty.add(h.id);
   scheduleSave();
@@ -98,6 +100,55 @@ export function change(fn, undoText) {
   emit();
   askPersist();
 }
+// Снимок для «Отменить» у долгих действий (перетаскивание уголка): снять до, предложить после
+export const snapshot = () => { const h = hero(); return h ? { id: h.id, json: JSON.stringify(h) } : null; };
+export function offerUndo(snap, text) {
+  if (!snap) return;
+  lastSnap = snap;
+  toast(text, 'Отменить', () => undoLast());
+}
+
+// ---------- журнал ----------
+// Что следим: шкалы (и временные), числа плиток, деньги, количество вещей, состояния.
+// Создание и удаление записей не пишем, только смену значения; повтор за минуту сливается в одну строку.
+function watch(h) {
+  const m = new Map();
+  h.blocks.forEach(b => {
+    if (b.type === 'tracks') b.items.forEach(t => {
+      const n = t.name || TRACK_KINDS[t.kind].label;
+      m.set('t' + t.id, [n, String(t.cur)]);
+      if (t.kind === 'health') m.set('tt' + t.id, [n + ', временные', String(t.temp || 0)]);
+    });
+    if (b.type === 'stats') b.items.forEach(x => m.set('s' + x.id, [x.name || 'Характеристика', statView(x).big]));
+    if (b.type === 'conds') b.items.forEach(c => m.set('c' + c.id, [c.name, null]));
+  });
+  h.bag.money.forEach(x => m.set('m' + x.id, [x.name || 'Деньги', String(x.value)]));
+  h.bag.groups.forEach(g => g.items.forEach(it => m.set('i' + it.id, [it.name || 'Предмет', '×' + it.qty])));
+  return m;
+}
+function journal(h, a, b) {
+  const log = h.log || (h.log = []);
+  const now = Date.now();
+  const put = (k, x, from, to) => {
+    const last = log[log.length - 1];
+    if (last && last.k === k && now - last.t < 60000) {
+      if (from === null) { log.pop(); return; }   // состояние наложили и сняли — как не было
+      last.b = to; last.t = now; last.x = x;
+      if (last.a === last.b) log.pop();
+      return;
+    }
+    if (from === null) log.push({ t: now, k, x, a: '', b: '' });
+    else if (from !== to) log.push({ t: now, k, x, a: from, b: to });
+  };
+  b.forEach(([x, v], k) => {
+    const old = a.get(k);
+    if (v === null) { if (!old) put(k, 'Наложено: ' + x, null, null); return; }
+    if (old && old[1] !== v) put(k, x, old[1], v);
+  });
+  a.forEach(([x, v], k) => { if (v === null && !b.has(k)) put(k, 'Снято: ' + x, null, null); });
+  if (log.length > 300) log.splice(0, log.length - 300);
+}
+
 function undoLast() {
   if (!lastSnap || !S.heroes[lastSnap.id]) return;
   S.heroes[lastSnap.id] = normalizeHero(JSON.parse(lastSnap.json));

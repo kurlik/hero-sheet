@@ -12,6 +12,7 @@ export function newHero(name = '') {
     skills: [],              // группы навыков: [{ id, name, open, items: [{ id, name, value, mark, note }] }]
     bag: { money: [], groups: [] },
     notes: [],               // [{ id, title, text, t }]
+    log: [],                 // журнал: [{ t, k, x, a, b }] — что, было, стало
   };
 }
 
@@ -27,10 +28,17 @@ export const BLOCK_TYPES = {
 // Сетка экрана «Герой»: 12 колонок, ряд 0,5rem. w — ширина в колонках, h — высота в рядах (0 — по содержимому).
 export const GRID = { cols: 12, minW: 4, minH: 8, maxH: 400 };
 export const clampW = w => Math.min(GRID.cols, Math.max(GRID.minW, Math.round(w) || GRID.cols));
+// Вид блока: «авто» меняется от размера, остальное — закреплено вручную
+export const BLOCK_VIEWS = {
+  tracks: [['auto', 'Авто'], ['full', 'Полосы'], ['slim', 'Тонкие'], ['ring', 'Кольца'], ['num', 'Числа']],
+  stats: [['auto', 'Авто'], ['tiles', 'Плитки'], ['rows', 'Строки']],
+  conds: [['auto', 'Авто'], ['chips', 'Метки'], ['count', 'Счётчик']],
+  pinned: [['auto', 'Авто'], ['full', 'Полный'], ['short', 'Короткий']],
+};
 export const clampH = h => (h > 0 ? Math.min(GRID.maxH, Math.max(GRID.minH, Math.round(h))) : 0);
 
 export function newBlock(type) {
-  const b = { id: uid(), type, title: BLOCK_TYPES[type] ? BLOCK_TYPES[type].title : 'Блок', w: GRID.cols, h: 0 };
+  const b = { id: uid(), type, title: BLOCK_TYPES[type] ? BLOCK_TYPES[type].title : 'Блок', w: GRID.cols, h: 0, view: 'auto', bare: false };
   if (type === 'note') b.text = '';
   else if (type !== 'pinned') b.items = [];
   return b;
@@ -51,7 +59,8 @@ export function newTrack(kind = 'bar') {
   if (kind === 'pips') { t.cur = 3; t.max = 3; t.color = 'gold'; }
   return t;
 }
-export const newStat = () => ({ id: uid(), name: '', value: '10', sub: '', note: '' });
+// plus: малое число — прибавка (большое число показывает сумму) или просто пометка рядом
+export const newStat = () => ({ id: uid(), name: '', value: '10', sub: '', plus: true, note: '' });
 export const newSkill = () => ({ id: uid(), name: '', value: '', mark: 0, note: '' });
 export const newItem = () => ({ id: uid(), name: '', qty: 1, note: '', params: [], worn: false, pin: false });
 export const newGroup = (name = '') => ({ id: uid(), name, open: true, items: [] });
@@ -75,9 +84,10 @@ export function normalizeHero(h) {
   else if (p && typeof p.p === 'string' && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(p.p)) out.portrait = { p: p.p };
   out.info = arr(h.info).map(f => ({ id: id(f.id), k: str(f.k, 60), v: str(f.v, 200) }));
   out.blocks = arr(h.blocks).filter(b => b && BLOCK_TYPES[b.type]).map(b => {
-    const o = { id: id(b.id), type: b.type, title: str(b.title, 60), w: clampW(num(b.w, GRID.cols)), h: clampH(num(b.h, 0)) };
+    const o = { id: id(b.id), type: b.type, title: str(b.title, 60), w: clampW(num(b.w, GRID.cols)), h: clampH(num(b.h, 0)),
+      view: (BLOCK_VIEWS[b.type] || []).some(([v]) => v === b.view) ? b.view : 'auto', bare: !!b.bare };
     if (b.type === 'note') o.text = str(b.text, 20000);
-    if (b.type === 'stats') o.items = arr(b.items).map(s => ({ id: id(s.id), name: str(s.name, 40), value: str(s.value, 20), sub: str(s.sub, 20), note: str(s.note, 4000) }));
+    if (b.type === 'stats') o.items = arr(b.items).map(s => ({ id: id(s.id), name: str(s.name, 40), value: str(s.value, 20), sub: str(s.sub, 20), plus: s.plus !== false, note: str(s.note, 4000) }));
     if (b.type === 'tracks') o.items = arr(b.items).map(t => ({
       id: id(t.id), name: str(t.name, 40), kind: TRACK_KINDS[t.kind] ? t.kind : 'bar',
       cur: num(t.cur), max: Math.max(0, num(t.max)), temp: Math.max(0, num(t.temp)),
@@ -97,6 +107,7 @@ export function normalizeHero(h) {
     params: arr(it.params).map(pp => ({ id: id(pp.id), k: str(pp.k, 40), v: str(pp.v, 200) })),
     worn: !!it.worn, pin: !!it.pin,
   })));
+  out.log = arr(h.log).slice(-300).filter(e => e && typeof e === 'object').map(e => ({ t: num(e.t, 0), k: str(e.k, 60), x: str(e.x, 120), a: str(e.a, 60), b: str(e.b, 60) }));
   out.notes = arr(h.notes).map(n => ({ id: id(n.id), title: str(n.title, 120), text: str(n.text, 50000), t: num(n.t, Date.now()) }));
   return out;
 }
@@ -120,6 +131,17 @@ export function stepValue(s, d) {
   const n = parseInt(raw.replace('−', '-'), 10) + d;
   const rep = signed ? (n >= 0 ? '+' + n : '-' + Math.abs(n)) : String(n);
   return s.slice(0, m.index) + rep + s.slice(m.index + raw.length);
+}
+// Плитка: большое число и мелкая строка. Прибавка складывается со значением («3» и «+2» → 5, мелко «3 + 2»),
+// формат значения сохраняется («30 фт» и «+5» → «35 фт»). Пометка и нечисловое — как есть.
+const INT_RE = /^\s*[+\-−]?\s*\d+\s*$/;
+export function statView(s) {
+  const v = String(s.value || ''), sub = String(s.sub || '').trim();
+  if (s.plus !== false && INT_RE.test(sub) && hasNumber(v)) {
+    const d = parseInt(sub.replace(/\s/g, '').replace('−', '-'), 10);
+    return { big: pretty(stepValue(v, d)), small: `${pretty(v.trim())} ${d < 0 ? '−' : '+'} ${Math.abs(d)}`, sum: true };
+  }
+  return { big: pretty(v || '—'), small: sub ? pretty(sub) : '', sum: false };
 }
 // Показ: дефис перед числом — настоящий минус.
 export const pretty = s => String(s == null ? '' : s).replace(/(^|[\s(])-(?=\d)/g, '$1−');
