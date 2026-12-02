@@ -6,7 +6,7 @@ import {
 } from './ui.js';
 import {
   uid, BLOCK_TYPES, TRACK_KINDS, COLORS, newBlock, newTrack, newStat, stepValue, pretty, dndMod, hasNumber, applyTrack,
-  RACES, CLASSES, portraitSrc,
+  RACES, CLASSES, portraitSrc, portraitUrl,
 } from './model.js';
 
 const findBlock = (h, bid) => h.blocks.find(b => b.id === bid);
@@ -615,9 +615,9 @@ function PortraitSheet({ depth }) {
         ${CLASSES.map(([c, l]) => {
           const id = `${race}-${sex}-${c}`;
           return html`<button key=${id} class=${'pt-cell' + (cur === id ? ' on' : '')} onClick=${() => pick(id)} aria-pressed=${cur === id ? 'true' : 'false'}>
-            <img src=${'portraits/' + id + '.webp'} alt="" loading="lazy" draggable="false" /><span>${l}</span></button>`;
+            <img src=${portraitUrl(id)} alt="" loading="lazy" draggable="false" /><span>${l}</span></button>`;
         })}
-        <button class=${'pt-cell' + (cur === 'hood' ? ' on' : '')} onClick=${() => pick('hood')}><img src="portraits/hood.webp" alt="" loading="lazy" draggable="false" /><span>Незнакомец</span></button>
+        <button class=${'pt-cell' + (cur === 'hood' ? ' on' : '')} onClick=${() => pick('hood')}><img src=${portraitUrl('hood')} alt="" loading="lazy" draggable="false" /><span>Незнакомец</span></button>
       </div>
     <//>`;
 }

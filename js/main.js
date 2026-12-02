@@ -59,7 +59,7 @@ window.addEventListener('lh-settings', wake);
 wake();
 
 // Офлайн и обновления
-if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+if ('serviceWorker' in navigator && location.protocol !== 'file:' && !window.LH_PREVIEW) {
   window.addEventListener('load', async () => {
     try {
       const reg = await navigator.serviceWorker.register('./sw.js');

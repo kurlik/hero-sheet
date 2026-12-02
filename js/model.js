@@ -155,4 +155,6 @@ export const CLASSES = [
   ['rogue', 'Плут'], ['monk', 'Монах'], ['bard', 'Бард'], ['cleric', 'Жрец'], ['druid', 'Друид'],
   ['wizard', 'Волшебник'], ['warlock', 'Колдун'], ['necro', 'Некромант'],
 ];
-export const portraitSrc = p => (!p ? '' : p.p ? p.p : `portraits/${p.g}.webp`);
+// В превью-странице портреты вшиты (window.LH_PORTRAITS), в приложении лежат файлами
+export const portraitUrl = id => (window.LH_PORTRAITS && window.LH_PORTRAITS[id]) || `portraits/${id}.webp`;
+export const portraitSrc = p => (!p ? '' : p.p ? p.p : portraitUrl(p.g));
