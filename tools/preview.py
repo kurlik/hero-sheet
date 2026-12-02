@@ -1,12 +1,15 @@
 """Собирает одну страницу-превью (всё внутри: код, стили, шрифты, портреты 128 px) — для показа без сайта.
-Запуск: ESBUILD=<путь к esbuild> python3 tools/preview.py <куда.html>
+Запуск: ESBUILD=<путь к esbuild> python3 tools/preview.py <куда.html> [--artifact]
+--artifact: без обёртки doctype/html/head/body (артефакт claude.ai добавляет её сам).
 Нужны esbuild (npm i esbuild) и Pillow. В само приложение не входит.
 """
 import base64, io, json, os, pathlib, re, subprocess, sys
 from PIL import Image
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-out = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else 'preview.html')
+args = [a for a in sys.argv[1:] if not a.startswith('--')]
+artifact = '--artifact' in sys.argv
+out = pathlib.Path(args[0] if args else 'preview.html')
 esbuild = os.environ.get('ESBUILD', 'esbuild')
 
 js = subprocess.run([esbuild, str(ROOT / 'js/main.js'), '--bundle', '--format=esm', '--minify', '--target=es2020', '--charset=utf8'],
@@ -47,5 +50,10 @@ window.LH_PORTRAITS = {json.dumps(portraits)};
 </body>
 </html>
 """
+if artifact:  # артефакт сам оборачивает страницу: оставляем заголовок, стили, скрипты и тело
+    html = html.replace('<!doctype html>\n<html lang="ru" data-theme="dark">\n<head>\n<meta charset="utf-8">\n', '')
+    html = re.sub(r'<meta name="viewport"[^>]*>\n', '', html)
+    for t in ('</head>\n', '<body>\n', '</body>\n', '</html>\n'):
+        html = html.replace(t, '')
 out.write_text(html)
 print(out, round(len(html) / 1024), 'КБ')
