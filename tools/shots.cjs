@@ -1,0 +1,109 @@
+// Снимки всех экранов и шторок на разных ширинах и в обеих темах + проверка, что ничего не вылезает.
+// node tools/shots.cjs <папка> [ширины через запятую] [темы через запятую]
+const { chromium } = require('playwright');
+const fs = require('fs');
+const path = require('path');
+const hero = require('./fixture.cjs');
+const BASE = process.env.BASE || 'http://127.0.0.1:8765/';
+const out = process.argv[2] || 'shots';
+const widths = (process.argv[3] || '360,390,412,768,1280').split(',').map(Number);
+const themes = (process.argv[4] || 'dark,light').split(',');
+fs.mkdirSync(out, { recursive: true });
+
+const OVERFLOW = () => {
+  const W = document.documentElement.clientWidth;
+  const bad = [];
+  const sheet = document.querySelector('.sheet');
+  for (const el of document.querySelectorAll('body *')) {
+    if (el.closest('svg') || el.closest('.scroll-x') || el.closest('.kb-primer') || el.classList.contains('hidden-file')) continue;
+    const st = getComputedStyle(el);
+    if (st.display === 'none' || st.visibility === 'hidden' || st.position === 'fixed' && el.classList.contains('kb-primer')) continue;
+    const r = el.getBoundingClientRect();
+    if (!r.width || !r.height) continue;
+    if (r.right > W + 1 || r.left < -1) bad.push('за краем: ' + desc(el) + ` [${Math.round(r.left)}..${Math.round(r.right)}]`);
+    // текст не помещается в своём блоке (кроме тех, где задуманы «…»)
+    if (el.children.length === 0 && el.textContent.trim() && st.textOverflow !== 'ellipsis' && st.overflow !== 'visible' && el.scrollWidth > el.clientWidth + 1)
+      bad.push('текст режется: ' + desc(el));
+    if (el.children.length === 0 && el.textContent.trim() && el.scrollWidth > el.clientWidth + 1 && st.textOverflow !== 'ellipsis' && st.overflow === 'visible' && el.clientWidth > 0 && st.display !== 'inline')
+      bad.push('текст вылез: ' + desc(el) + ` (${el.scrollWidth}>${el.clientWidth})`);
+    // мелкий шрифт
+    if (el.children.length === 0 && el.textContent.trim() && parseFloat(st.fontSize) < 11.5) bad.push('мелко ' + st.fontSize + ': ' + desc(el));
+  }
+  if (document.documentElement.scrollWidth > W + 1) bad.push('страница шире экрана: ' + document.documentElement.scrollWidth);
+  return [...new Set(bad)].slice(0, 30);
+  function desc(e) { return e.tagName.toLowerCase() + (e.className && typeof e.className === 'string' ? '.' + e.className.trim().split(/\s+/).join('.') : '') + ' «' + (e.textContent || '').trim().slice(0, 24) + '»'; }
+};
+
+(async () => {
+  const b = await chromium.launch();
+  const report = [];
+  for (const theme of themes) for (const w of widths) {
+    const phone = w < 720;
+    const ctx = await b.newContext({ viewport: { width: w, height: phone ? 800 : 900 }, deviceScaleFactor: 1, hasTouch: phone, isMobile: phone, serviceWorkers: 'block' });
+    await ctx.addInitScript(([h, theme]) => {
+      if (!localStorage.getItem('lh:index')) {
+        localStorage.setItem('lh:hero:' + h.id, JSON.stringify(h));
+        localStorage.setItem('lh:index', JSON.stringify({ v: 1, order: [h.id], active: h.id, settings: { theme, scale: 1, wake: false, vib: true }, backup: 0 }));
+      }
+    }, [hero, theme]);
+    const p = await ctx.newPage();
+    const errs = [];
+    p.on('pageerror', e => errs.push(e.message));
+    p.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
+    await p.goto(BASE);
+    await p.waitForSelector('.topbar');
+    await p.waitForTimeout(400);
+    const tag = `${theme}-${w}`;
+    const snap = async (name, full = phone) => {
+      await p.waitForTimeout(350);
+      const bad = await p.evaluate(OVERFLOW);
+      if (bad.length) report.push(`${tag} ${name}:\n  ` + bad.join('\n  '));
+      await p.screenshot({ path: path.join(out, `${tag}-${name}.png`), fullPage: full });
+    };
+    const tab = async t => { if (phone) await p.click(`.tabbar .tab:has-text("${t}")`); else if (t !== 'Герой') { const s = p.locator(`.side-tabs button:has-text("${t}")`); if (await s.count()) await s.first().click(); } await p.waitForTimeout(250); };
+    const close = async () => { await p.keyboard.press('Escape'); await p.waitForTimeout(300); };
+    await snap('hero');
+    await p.click('.trk-health .btn.dmg'); await p.click('.kp:has-text("7")'); await snap('sheet-dmg', false); await close();
+    await p.click('.tile >> nth=1'); await snap('sheet-stat', false); await close();
+    await p.click('.trk-pips .trk-label >> nth=0'); await p.click('text=Настроить шкалу'); await snap('sheet-track-edit', false); await close();
+    await p.click('.hero-head'); await snap('sheet-profile', false);
+    await p.click('text=Сменить портрет'); await snap('sheet-portrait', false); await close();
+    await p.click('[aria-label^="Правка листа"]'); await snap('hero-edit'); await p.click('.topbar .btn.primary'); await p.waitForTimeout(250);
+    // виды блоков: кольцо здоровья отдельным виджетом, узкие состояния и «Бой», тонкие шкалы, кольца и числа, журнал
+    await p.evaluate(() => {
+      const k = Object.keys(localStorage).find(x => x.startsWith('lh:hero:'));
+      const h = JSON.parse(localStorage.getItem(k));
+      const by = id => h.blocks.find(b => b.id === id);
+      const tr = by('b1').items;
+      h.blocks.unshift({ id: 'w1', type: 'tracks', title: 'Здоровье', w: 4, h: 0, view: 'auto', bare: true, items: [{ ...tr[0], id: 'w1t' }] });
+      by('b2').w = 4; by('b4').w = 4; by('b1').w = 7; by('b5').w = 5;
+      h.blocks.push({ id: 'w2', type: 'tracks', title: 'Кольца', w: 12, h: 0, view: 'ring', bare: false, items: tr.map(t => ({ ...t, id: t.id + 'r' })) });
+      h.blocks.push({ id: 'w3', type: 'tracks', title: 'Числа', w: 6, h: 0, view: 'num', bare: false, items: tr.map(t => ({ ...t, id: t.id + 'n' })) });
+      h.blocks.push({ id: 'w4', type: 'note', title: 'Своя высота', w: 6, h: 14, view: 'auto', bare: false, text: 'Длинная заметка.\nВторая строка.\nТретья строка.\nЧетвёртая строка.\nПятая.' });
+      const t = Date.now();
+      h.log = [{ t: t - 7200e3, k: 'tw1t', x: 'Здоровье', a: '44', b: '31' }, { t: t - 3600e3, k: 'c1', x: 'Наложено: Отравлена', a: '', b: '' },
+        { t: t - 600e3, k: 'mg', x: 'Золото', a: '120', b: '95' }, { t: t - 60e3, k: 'ix', x: 'Стрелы', a: '×20', b: '×18' }];
+      localStorage.setItem(k, JSON.stringify(h));
+    });
+    await p.reload(); await p.waitForSelector('.topbar'); await p.waitForTimeout(450);
+    await snap('hero-widgets');
+    await p.click('[aria-label^="Правка листа"]'); await snap('hero-widgets-edit');
+    await p.click('[aria-label="Настроить блок"] >> nth=0'); await snap('sheet-block-cfg', false); await close();
+    if (await p.locator('.topbar.editing').count()) { await p.click('.topbar .btn.primary'); await p.waitForTimeout(250); }
+    await p.click('.cond-count'); await snap('sheet-conds-list', false); await close();
+    await p.click('[aria-label="Меню"]'); await p.click('.menu-row:has-text("Журнал изменений")'); await snap('sheet-journal', false); await close();
+    await tab('Навыки'); await snap('skills');
+    await p.click('.row-main >> nth=1'); await snap('sheet-skill', false); await close();
+    await tab('Сумка'); await snap('bag');
+    await p.click('.groups .row-main >> nth=0'); await snap('sheet-item', false); await close();
+    await p.click('.coin >> nth=0'); await snap('sheet-money', false); await close();
+    await tab('Записи'); await snap('notes');
+    await p.click('.note-card >> nth=0'); await snap('sheet-note', false); await close();
+    await p.click('[aria-label="Меню"]'); await snap('sheet-menu', false); await close();
+    if (errs.length) report.push(`${tag} ОШИБКИ JS:\n  ` + errs.join('\n  '));
+    await ctx.close();
+  }
+  await b.close();
+  fs.writeFileSync(path.join(out, 'report.txt'), report.join('\n') || 'всё чисто');
+  console.log(report.length ? report.join('\n') : 'всё чисто');
+})();
