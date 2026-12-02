@@ -1,5 +1,5 @@
 /* Лист героя: офлайн и обновления. Файл собирает tools/build.py — руками не править. */
-const VERSION = 'lh-1.0.0-9c1e1dd053';
+const VERSION = 'lh-1.0.0-96a0fb198c';
 const PORTRAITS = 'lh-portraits-1';
 const CORE = [
   './',

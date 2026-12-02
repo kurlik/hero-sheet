@@ -46,7 +46,8 @@ const check = (name, cond, extra = '') => { all++; if (cond) ok++; console.log(`
   await p.locator('.info-v').nth(1).fill('3');
   await done();
   check('имя в шапке', await txt('.hero-name') === 'Лира');
-  check('подпись под именем: «Эльф · Уровень 3»', await txt('.hero-sub') === 'Эльф · Уровень 3', await txt('.hero-sub'));
+  check('подпись под именем: «Эльф» (уровень не в подписи)', await txt('.hero-sub') === 'Эльф', await txt('.hero-sub'));
+  check('уровень кружком на портрете: 3', await txt('.hero-head .pt-lvl') === '3');
   check('пустой лист без предустановок', await count('.blk') === 0 && (await txt('.empty-t')) === 'Лист пока пуст');
 
   // ---- характеристики ----
@@ -62,6 +63,13 @@ const check = (name, cond, extra = '') => { all++; if (cond) ok++; console.log(`
   check('подсказка D&D подставила +1', (await p.locator('.inp-row .inp').inputValue()) === '+1');
   await done();
   check('плитка: СИЛА 12 +1', (await txt('.tile')).replace(/\s/g, '') === 'Сила12+1', await txt('.tile'));
+  const tw = await p.locator('.tile').first().evaluate(t => t.getBoundingClientRect().width / t.closest('.tiles').getBoundingClientRect().width);
+  check('плитки по 3 в ряд на телефоне', tw > 0.28 && tw < 0.36, tw.toFixed(2));
+  await tap('.add-block');
+  check('в «Добавить блок» видно, что попадёт в существующий', (await txt('.type-row:has-text("Характеристики") .type-h')) === 'В блок «Характеристики»');
+  await tap('.type-row:has-text("Характеристики")');
+  check('«Характеристики» второй раз: новая плитка в том же блоке', await count('.blk-stats') === 1 && (await txt('.sheet-h h2')) === 'Новая характеристика' && await count('.tile') === 2);
+  await p.keyboard.press('Escape'); await wait(350);
   await tap('.blk-stats .blk-act');
   await p.keyboard.press('Escape'); await wait(350);
   check('пустая новая плитка не остаётся', await count('.tile') === 1);
@@ -201,12 +209,32 @@ const check = (name, cond, extra = '') => { all++; if (cond) ok++; console.log(`
   await wait(350);
   const titles = await p.locator('.blk .blk-title-in').evaluateAll(xs => xs.map(x => x.value || x.placeholder));
   check('перетаскивание блока вверх', titles[0] !== firstBlock && titles[1] === firstBlock, titles.join(' | '));
+  // ---- блоки-виджеты: уголок ----
+  const cell0 = p.locator('.blk-cell').first();
+  const span = async () => cell0.evaluate(c => getComputedStyle(c).gridColumnStart + " " + getComputedStyle(c).gridRowStart + (c.classList.contains('fixed') ? ' fixed' : ''));
+  const drag = async (dx, dy) => {
+    const r = await cell0.locator('.blk-rs').boundingBox();
+    const x = r.x + r.width / 2, y = r.y + r.height / 2;
+    await p.mouse.move(x, y); await p.mouse.down();
+    for (let i = 1; i <= 10; i++) await p.mouse.move(x + dx * i / 10, y + dy * i / 10);
+    await p.mouse.up(); await wait(300);
+  };
+  const cw = (await cell0.boundingBox()).width;
+  await drag(-cw / 2, 2);
+  const s1 = await span();
+  check('уголок вбок: полширины, высота по содержимому', s1.startsWith('span 6 ') && !s1.endsWith('fixed'), s1);
+  await drag(0, 90);
+  const s2 = await span();
+  check('уголок вниз: своя высота', s2.endsWith('fixed'), s2);
+  await tap('.blk-cell [aria-label="Высота по содержимому"]');
+  check('«Высота по содержимому» возвращает авто', !(await span()).endsWith('fixed'));
   await tap('.topbar .btn.primary');
   check('режим правки выключен', await count('.topbar.editing') === 0);
 
   // ---- сохранение ----
   await p.reload(); await p.waitForSelector('.topbar'); await wait(400);
   check('после перезагрузки: имя', await txt('.hero-name') === 'Лира');
+  check('после перезагрузки: ширина блока сохранилась', (await p.locator('.blk-cell').first().evaluate(c => getComputedStyle(c).gridColumnStart)) === "span 6");
   check('после перезагрузки: кружки и состояние', await count('.trk-pips .pip.on') === 3 && await count('.cond:not(.add)') === 1);
 
   // ---- несколько героев ----

@@ -1,6 +1,6 @@
 // Пример заполненного героя для тестов и снимков (не попадает в приложение).
 const t = Date.now();
-module.exports = {
+const hero = {
   id: 'lira01', v: 1, name: 'Лира Тёмная Ветвь', created: t, updated: t,
   portrait: { g: 'welf-f-ranger' },
   info: [
@@ -15,13 +15,13 @@ module.exports = {
       { id: 't4', name: 'Стрелы', kind: 'counter', cur: 18, max: 0, temp: 0, color: 'steel' },
       { id: 't5', name: 'Опыт', kind: 'bar', cur: 7200, max: 14000, temp: 0, color: 'blue' },
     ] },
-    { id: 'b2', type: 'conds', title: 'Состояния', items: [{ id: 'c1', name: 'Концентрация' }, { id: 'c2', name: 'Отравлена' }] },
+    { id: 'b2', type: 'conds', w: 6, title: 'Состояния', items: [{ id: 'c1', name: 'Концентрация' }, { id: 'c2', name: 'Отравлена' }] },
     { id: 'b3', type: 'stats', title: 'Характеристики', items: [
       { id: 's1', name: 'Сила', value: '10', sub: '+0', note: '' }, { id: 's2', name: 'Ловкость', value: '18', sub: '+4', note: 'Спасбросок с владением' },
       { id: 's3', name: 'Телосложение', value: '14', sub: '+2', note: '' }, { id: 's4', name: 'Интеллект', value: '12', sub: '+1', note: '' },
       { id: 's5', name: 'Мудрость', value: '16', sub: '+3', note: '' }, { id: 's6', name: 'Харизма', value: '8', sub: '-1', note: '' },
     ] },
-    { id: 'b4', type: 'stats', title: 'Бой', items: [
+    { id: 'b4', type: 'stats', w: 6, title: 'Бой', items: [
       { id: 's7', name: 'КД', value: '15', sub: '', note: 'Кожаный доспех + Лов' }, { id: 's8', name: 'Инициатива', value: '+4', sub: '', note: '' },
       { id: 's9', name: 'Скорость', value: '35 фт', sub: '', note: '' }, { id: 's10', name: 'Бонус мастерства', value: '+3', sub: '', note: '' },
     ] },
@@ -67,3 +67,6 @@ module.exports = {
     { id: 'n2', title: '', text: 'Гундрен Камнеискатель — дварф, нанял нас.\nСильдар Халлвинтер — рыцарь, друг.', t: t - 86400e3 * 3 },
   ],
 };
+const by = id => hero.blocks.find(b => b.id === id);
+hero.blocks = ['b3', 'b1', 'b2', 'b4', 'b5', 'b6'].map(by);
+module.exports = hero;

@@ -1,19 +1,22 @@
 // Экран «Герой»: шапка, блоки (характеристики, шкалы, состояния, под рукой, заметки) и их шторки.
-import { html, useState, useRef, useEffect } from './vendor/preact-htm.js';
+import { html, useState, useRef, useEffect, useLayoutEffect } from './vendor/preact-htm.js';
 import { S, hero, change, openSheet, pushPage, closeSheet, buzz, toast } from './store.js';
 import {
   Icon, Frame, Field, AutoText, Segmented, Stepper, Keypad, Empty, Grip, moveIn, registerSheet, primeKeyboard, useAutoFocus,
 } from './ui.js';
 import {
   uid, BLOCK_TYPES, TRACK_KINDS, COLORS, newBlock, newTrack, newStat, stepValue, pretty, dndMod, hasNumber, applyTrack,
-  RACES, CLASSES, portraitSrc, portraitUrl,
+  RACES, CLASSES, portraitSrc, portraitUrl, GRID, clampW, clampH, levelField,
 } from './model.js';
 
 const findBlock = (h, bid) => h.blocks.find(b => b.id === bid);
 const findIn = (h, bid, iid) => { const b = findBlock(h, bid); return b && b.items ? b.items.find(x => x.id === iid) : null; };
 
-export function subtitle(h) {
-  return h.info.filter(f => f.v.trim()).map(f => (/^\d+$/.test(f.v.trim()) && f.k ? `${f.k} ${f.v.trim()}` : f.v.trim())).join(' · ');
+// Подпись под именем: значения строк профиля; число идёт с названием («Опыт 90»), уровень — кружком на портрете
+export function subtitle(h, skipLevel = true) {
+  const lvl = skipLevel ? levelField(h) : null;
+  return h.info.filter(f => f.v.trim() && f !== lvl)
+    .map(f => (/^\d+$/.test(f.v.trim()) && f.k ? `${f.k.trim()}\u00a0${f.v.trim()}` : f.v.trim())).join(' · ');
 }
 
 export function Portrait({ h, size = 'm', onClick }) {
@@ -32,10 +35,14 @@ export function HeroPane() {
   const h = hero();
   const edit = S.ui.edit;
   const openProfile = () => openSheet('profile');
+  const lvl = levelField(h);
   return html`
     <div class="pane-in hero-pane">
       <button class="hero-head" onClick=${openProfile} aria-label="Профиль героя">
-        <${Portrait} h=${h} size="l" />
+        <span class="pt-wrap">
+          <${Portrait} h=${h} size="l" />
+          ${lvl ? html`<span class="pt-lvl" aria-label=${'Уровень ' + lvl.v.trim()}>${lvl.v.trim()}</span>` : null}
+        </span>
         <div class="hero-id">
           <div class=${'hero-name' + (h.name ? '' : ' ph')}>${h.name || 'Безымянный герой'}</div>
           <div class="hero-sub">${subtitle(h) || 'Коснись, чтобы вписать расу, класс, уровень…'}</div>
@@ -54,9 +61,101 @@ export function HeroPane() {
     </div>`;
 }
 
+const ROW_REM = 0.5, PAD_REM = 1.25;   // ряд сетки и отступ под блоком (входит в его высоту)
+const remPx = () => parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+const WIDTH_NAME = { 12: 'Вся ширина', 9: '¾ ширины', 8: '⅔ ширины', 6: '½ ширины', 4: '⅓ ширины' };
+const sizeText = b => `${WIDTH_NAME[b.w] || b.w + '/12 ширины'} · ${b.h > 0 ? 'своя высота' : 'высота по содержимому'}`;
+
+// Уголок в режиме правки: тянешь вбок — ширина по 12 колонкам, вниз-вверх — своя высота по рядам 0,5rem
+function resizeStart(e, bid, setRs) {
+  if (e.button > 0) return;
+  e.preventDefault();
+  e.stopPropagation();
+  const handle = e.currentTarget;
+  const cell = handle.closest('.blk-cell');
+  if (!cell) return;
+  try { handle.setPointerCapture(e.pointerId); } catch (x) { /* ничего */ }
+  const r = cell.getBoundingClientRect();
+  const colW = cell.parentElement.getBoundingClientRect().width / GRID.cols;
+  const row = remPx() * ROW_REM;
+  const b0 = findBlock(hero(), bid);
+  const h0 = b0.h;
+  const x0 = e.clientX, y0 = e.clientY, s0 = window.scrollY;
+  let lx = x0, ly = y0, live = true, raf = 0;
+  buzz(10);
+  setRs(sizeText(b0));
+  const update = () => {
+    const dx = lx - x0, dy = ly - y0 + (window.scrollY - s0);
+    const w = clampW((r.width + dx) / colW);
+    // высота становится своей, только если явно потянули вниз или вверх
+    const h = h0 > 0 || Math.abs(dy) > row * 3 ? clampH((r.height + dy) / row) : 0;
+    const bb = findBlock(hero(), bid);
+    if (!bb) return;
+    if (bb.w !== w || bb.h !== h) { change(hh => { const x = findBlock(hh, bid); x.w = w; x.h = h; }); buzz(4); }
+    setRs(sizeText(findBlock(hero(), bid)));
+  };
+  const loop = () => {
+    if (!live) return;
+    const edge = 64;
+    let v = 0;
+    if (ly > window.innerHeight - edge) v = Math.ceil((ly - window.innerHeight + edge) / 6);
+    else if (ly < edge + 56) v = -Math.ceil((edge + 56 - ly) / 6);
+    if (v) { window.scrollBy(0, v); update(); }
+    raf = requestAnimationFrame(loop);
+  };
+  raf = requestAnimationFrame(loop);
+  const move = ev => { if (ev.pointerId !== e.pointerId) return; lx = ev.clientX; ly = ev.clientY; update(); };
+  const end = ev => {
+    if (ev.pointerId !== e.pointerId) return;
+    live = false;
+    cancelAnimationFrame(raf);
+    handle.removeEventListener('pointermove', move);
+    handle.removeEventListener('pointerup', end);
+    handle.removeEventListener('pointercancel', end);
+    setRs(null);
+  };
+  handle.addEventListener('pointermove', move);
+  handle.addEventListener('pointerup', end);
+  handle.addEventListener('pointercancel', end);
+}
+
 function Block({ b, edit }) {
   const h = hero();
   const T = BLOCK_TYPES[b.type];
+  const secRef = useRef(null);
+  const bodyRef = useRef(null);
+  const [autoRows, setAutoRows] = useState(0);
+  const [rs, setRs] = useState(null);
+  const fixed = b.h > 0;
+  // Высота по содержимому: меряем блок и занимаем столько рядов сетки, сколько нужно
+  useLayoutEffect(() => {
+    const el = secRef.current;
+    if (!el || fixed) return;
+    const measure = () => {
+      const rem = remPx();
+      const n = Math.max(1, Math.ceil((el.offsetHeight + rem * PAD_REM) / (rem * ROW_REM) - 0.01));
+      setAutoRows(a => (a === n ? a : n));
+    };
+    measure();
+    if (!window.ResizeObserver) return;
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [fixed, edit]);
+  // Своя высота: что не влезло, листается внутри; снизу тень, пока есть что листать
+  useLayoutEffect(() => {
+    const el = bodyRef.current;
+    if (!el || !fixed) return;
+    const upd = () => {
+      el.classList.toggle('ovf', el.scrollHeight > el.clientHeight + 2);
+      el.classList.toggle('end', el.scrollTop + el.clientHeight >= el.scrollHeight - 2);
+    };
+    upd();
+    el.addEventListener('scroll', upd, { passive: true });
+    const ro = window.ResizeObserver ? new ResizeObserver(upd) : null;
+    if (ro) { ro.observe(el); if (el.firstElementChild) ro.observe(el.firstElementChild); }
+    return () => { el.removeEventListener('scroll', upd); if (ro) ro.disconnect(); };
+  });
   const onDropBlock = (from, to) => change(hh => moveIn(hh.blocks, from, to));
   const del = () => change(hh => { hh.blocks = hh.blocks.filter(x => x.id !== b.id); }, `Блок «${b.title || T.title}» удалён`);
   let action = null;
@@ -69,24 +168,36 @@ function Block({ b, edit }) {
   // «Под рукой» без предметов вне правки не показываем
   const pinned = b.type === 'pinned' ? pinnedItems(h) : null;
   if (b.type === 'pinned' && !edit && pinned.length === 0) return html`<div data-dg class="blk-hidden"></div>`;
+  const rows = fixed ? b.h : autoRows || 12;
   return html`
-    <section class=${'blk blk-' + b.type} data-dg>
-      <header class="blk-h">
-        ${edit ? html`
-          <${Grip} onDrop=${onDropBlock} label="Перетащить блок" />
-          <input class="inp blk-title-in" value=${b.title} placeholder=${T.title} maxLength="60" aria-label="Название блока"
-            onInput=${e => change(hh => { findBlock(hh, b.id).title = e.currentTarget.value; })} />
-          <button class="icon-btn danger" aria-label="Удалить блок" onClick=${del}><${Icon} n="trash-2" /></button>` : html`
-          <h3 class="blk-t">${b.title || T.title}</h3>
-          <span class="blk-line"></span>
-          ${action}`}
-      </header>
-      ${b.type === 'stats' ? html`<${StatsBody} b=${b} edit=${edit} />` : null}
-      ${b.type === 'tracks' ? html`<${TracksBody} b=${b} edit=${edit} />` : null}
-      ${b.type === 'conds' ? html`<${CondsBody} b=${b} edit=${edit} />` : null}
-      ${b.type === 'pinned' ? html`<${PinnedBody} items=${pinned} edit=${edit} />` : null}
-      ${b.type === 'note' ? html`<${NoteBody} b=${b} />` : null}
-    </section>`;
+    <div class=${'blk-cell' + (fixed ? ' fixed' : '') + (rs ? ' resizing' : '')} data-dg data-bid=${b.id}
+      style=${`grid-column:span ${Math.min(b.w || GRID.cols, GRID.cols)};grid-row:span ${rows}`}>
+      <section class=${'blk blk-' + b.type} ref=${secRef}>
+        <header class=${'blk-h' + (edit ? ' ed' : '')}>
+          ${edit ? html`
+            <${Grip} onDrop=${onDropBlock} grid=${true} label="Перетащить блок" />
+            <input class="inp blk-title-in" value=${b.title} placeholder=${T.title} maxLength="60" aria-label="Название блока"
+              onInput=${e => change(hh => { findBlock(hh, b.id).title = e.currentTarget.value; })} />
+            <span class="blk-sp"></span>
+            ${fixed ? html`<button class="icon-btn" aria-label="Высота по содержимому" title="Высота по содержимому"
+              onClick=${() => change(hh => { findBlock(hh, b.id).h = 0; })}><${Icon} n="unfold-vertical" /></button>` : null}
+            <button class="icon-btn danger" aria-label="Удалить блок" onClick=${del}><${Icon} n="trash-2" /></button>` : html`
+            <h3 class="blk-t">${b.title || T.title}</h3>
+            <span class="blk-line"></span>
+            ${action}`}
+        </header>
+        <div class="blk-b" ref=${bodyRef}>
+          ${b.type === 'stats' ? html`<${StatsBody} b=${b} edit=${edit} />` : null}
+          ${b.type === 'tracks' ? html`<${TracksBody} b=${b} edit=${edit} />` : null}
+          ${b.type === 'conds' ? html`<${CondsBody} b=${b} edit=${edit} />` : null}
+          ${b.type === 'pinned' ? html`<${PinnedBody} items=${pinned} edit=${edit} />` : null}
+          ${b.type === 'note' ? html`<${NoteBody} b=${b} />` : null}
+        </div>
+      </section>
+      ${edit ? html`<button class="blk-rs" aria-label="Изменить размер блока" onPointerDown=${e => resizeStart(e, b.id, setRs)}
+        onClick=${e => e.stopPropagation()} onContextMenu=${e => e.preventDefault()}><${Icon} n="move-diagonal-2" /></button>` : null}
+      ${rs ? html`<div class="blk-size">${rs}</div>` : null}
+    </div>`;
 }
 
 // ---------- характеристики ----------
@@ -103,17 +214,10 @@ function useWidth(ref) {
   }, []);
   return w;
 }
-// Сколько плиток в ряд: не уже 84 px и чтобы последний ряд был как можно полнее
-export function tileCols(n, w, min = 84, gap = 8) {
-  if (n <= 1) return 1;
-  const maxC = Math.max(2, Math.floor((w + gap) / (min + gap)));
-  if (n <= maxC) return n;
-  let best = maxC, bestEmpty = Infinity;
-  for (let c = maxC; c >= 2; c--) {
-    const empty = Math.ceil(n / c) * c - n;
-    if (empty < bestEmpty) { best = c; bestEmpty = empty; }
-  }
-  return best;
+// Сколько плиток в ряд: плитка не уже 5,75rem (на телефоне выходит 3), не больше 6; в узком блоке хотя бы 2, если влезают
+export function tileCols(w, rem = 16) {
+  const c = Math.floor((w + 8) / (rem * 5.75 + 8));
+  return Math.max(c < 2 && w >= rem * 9.5 ? 2 : 1, Math.min(6, c));
 }
 function addStat(bid) {
   const s = newStat();
@@ -125,9 +229,7 @@ function StatsBody({ b, edit }) {
   const ref = useRef(null);
   const w = useWidth(ref);
   const n = b.items.length;
-  // самое длинное слово в подписи задаёт ширину плитки, чтобы подписи не рвались по слогам без нужды
-  const longest = b.items.reduce((m, s) => Math.max(m, ...String(s.name || '').split(/\s+/).map(x => x.length)), 0);
-  const cols = tileCols(n, w || 320, Math.min(104, Math.max(84, Math.round(longest * 8.8 + 18))));
+  const cols = tileCols(w || 320, remPx());
   const onDrop = (from, to) => change(hh => moveIn(findBlock(hh, b.id).items, from, to));
   return html`
     <div class="tiles-wrap" ref=${ref}>
@@ -139,7 +241,7 @@ function StatsBody({ b, edit }) {
           return html`
           <div class="tile-cell" data-dg key=${s.id}>
             <button class="tile" onClick=${() => openSheet('stat', { bid: b.id, sid: s.id })}>
-              <span class="tile-l">${s.name || 'Без названия'}</span>
+              <span class=${'tile-l' + ((s.name || '').length > 9 ? ' long' : '')}>${s.name || 'Без названия'}</span>
               <span class=${'tile-v' + sz}>${v}</span>
               ${s.sub ? html`<span class="tile-s">${pretty(s.sub)}</span>` : null}
             </button>
@@ -487,34 +589,48 @@ function NoteBlockSheet({ bid, depth }) {
 registerSheet('note-block', NoteBlockSheet);
 
 // ---------- добавить блок ----------
+// Новое попадает в уже существующий блок того же вида (кроме заметок: каждая заметка — свой блок)
+const intoExisting = (h, type) => (type === 'note' ? null : h.blocks.find(b => b.type === type) || null);
 function BlockAdd({ depth }) {
+  const h = hero();
   const add = type => {
-    const b = newBlock(type);
-    change(hh => hh.blocks.push(b));
-    // сразу первая запись нового блока — на один шаг меньше
-    if (type === 'stats') { const s = newStat(); change(hh => findBlock(hh, b.id).items.push(s)); primeKeyboard(); openSheet('stat', { bid: b.id, sid: s.id, isNew: true }); }
-    else if (type === 'tracks') { const t = newTrack('health'); t.name = ''; change(hh => findBlock(hh, b.id).items.push(t)); primeKeyboard(); openSheet('track-edit', { bid: b.id, tid: t.id, isNew: true }); }
-    else if (type === 'conds') { primeKeyboard(); openSheet('cond-add', { bid: b.id }); }
-    else if (type === 'note') { primeKeyboard(); openSheet('note-block', { bid: b.id }); }
+    const ex = intoExisting(hero(), type);
+    let bid = ex && ex.id;
+    if (!ex) {
+      const b = newBlock(type);
+      bid = b.id;
+      change(hh => hh.blocks.push(b));
+    }
+    // сразу первая запись — на один шаг меньше
+    if (type === 'stats') addStat(bid);
+    else if (type === 'tracks') {
+      if (ex) addTrack(bid);
+      else { const t = newTrack('health'); t.name = ''; change(hh => findBlock(hh, bid).items.push(t)); primeKeyboard(); openSheet('track-edit', { bid, tid: t.id, isNew: true }); }
+    }
+    else if (type === 'conds') { primeKeyboard(); openSheet('cond-add', { bid }); }
+    else if (type === 'note') { primeKeyboard(); openSheet('note-block', { bid }); }
     else { closeSheet(); toast('Отметь предмет в сумке «Под рукой» — он появится в этом блоке'); }
     setTimeout(() => {
-      const el = document.querySelectorAll('.blk');
-      if (el.length) el[el.length - 1].scrollIntoView({ behavior: 'smooth', block: 'center' });
+      const el = document.querySelector(`[data-bid="${bid}"]`);
+      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
     }, 300);
   };
-  const h = hero();
   const hasPinned = h && h.blocks.some(b => b.type === 'pinned');
   return html`
     <${Frame} title="Добавить блок" depth=${depth}>
       <div class="type-list">
-        ${Object.entries(BLOCK_TYPES).filter(([k]) => !(k === 'pinned' && hasPinned)).map(([k, T]) => html`
+        ${Object.entries(BLOCK_TYPES).filter(([k]) => !(k === 'pinned' && hasPinned)).map(([k, T]) => {
+          const ex = h && intoExisting(h, k);
+          return html`
           <button key=${k} class="type-row" onClick=${() => { buzz(); add(k); }}>
             <span class="type-ic"><${Icon} n=${T.icon} /></span>
-            <span class="type-tx"><span class="type-t">${T.title}</span><span class="type-h">${T.hint}</span></span>
+            <span class="type-tx"><span class="type-t">${T.title}</span>
+              <span class=${'type-h' + (ex ? ' into' : '')}>${ex ? `В блок «${ex.title || T.title}»` : T.hint}</span></span>
             <${Icon} n="plus" cls="type-go" />
-          </button>`)}
+          </button>`;
+        })}
       </div>
-      <p class="hint">Блоков одного вида может быть сколько угодно: например, «Характеристики» и «Бой». Порядок и названия меняются в режиме правки (значок карандаша сверху).</p>
+      <p class="hint">Если такой блок уже есть, новое попадёт в него. Место и размер блоков меняются в режиме правки (карандаш сверху): тяни за ручку, чтобы переставить, и за уголок, чтобы растянуть.</p>
     <//>`;
 }
 registerSheet('block-add', BlockAdd);

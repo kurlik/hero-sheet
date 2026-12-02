@@ -1,0 +1,1122 @@
+dark-360 hero:
+  мелко 11px: span.tile-l «Сила»
+  мелко 11px: span.tile-l «Ловкость»
+  мелко 10px: span.tile-l.long «Телосложение»
+  мелко 11px: span.tile-l «Интеллект»
+  мелко 11px: span.tile-l «Мудрость»
+  мелко 11px: span.tile-l «Харизма»
+  мелко 11px: span.tile-l «КД»
+  мелко 10px: span.tile-l.long «Инициатива»
+  мелко 11px: span.tile-l «Скорость»
+  мелко 10px: span.tile-l.long «Бонус мастерства»
+dark-360 sheet-dmg:
+  мелко 11px: span.tile-l «Сила»
+  мелко 11px: span.tile-l «Ловкость»
+  мелко 10px: span.tile-l.long «Телосложение»
+  мелко 11px: span.tile-l «Интеллект»
+  мелко 11px: span.tile-l «Мудрость»
+  мелко 11px: span.tile-l «Харизма»
+  мелко 11px: span.tile-l «КД»
+  мелко 10px: span.tile-l.long «Инициатива»
+  мелко 11px: span.tile-l «Скорость»
+  мелко 10px: span.tile-l.long «Бонус мастерства»
+dark-360 sheet-stat:
+  мелко 11px: span.tile-l «Сила»
+  мелко 11px: span.tile-l «Ловкость»
+  мелко 10px: span.tile-l.long «Телосложение»
+  мелко 11px: span.tile-l «Интеллект»
+  мелко 11px: span.tile-l «Мудрость»
+  мелко 11px: span.tile-l «Харизма»
+  мелко 11px: span.tile-l «КД»
+  мелко 10px: span.tile-l.long «Инициатива»
+  мелко 11px: span.tile-l «Скорость»
+  мелко 10px: span.tile-l.long «Бонус мастерства»
+dark-360 sheet-track-edit:
+  мелко 11px: span.tile-l «Сила»
+  мелко 11px: span.tile-l «Ловкость»
+  мелко 10px: span.tile-l.long «Телосложение»
+  мелко 11px: span.tile-l «Интеллект»
+  мелко 11px: span.tile-l «Мудрость»
+  мелко 11px: span.tile-l «Харизма»
+  мелко 11px: span.tile-l «КД»
+  мелко 10px: span.tile-l.long «Инициатива»
+  мелко 11px: span.tile-l «Скорость»
+  мелко 10px: span.tile-l.long «Бонус мастерства»
+dark-360 sheet-profile:
+  мелко 11px: span.tile-l «Сила»
+  мелко 11px: span.tile-l «Ловкость»
+  мелко 10px: span.tile-l.long «Телосложение»
+  мелко 11px: span.tile-l «Интеллект»
+  мелко 11px: span.tile-l «Мудрость»
+  мелко 11px: span.tile-l «Харизма»
+  мелко 11px: span.tile-l «КД»
+  мелко 10px: span.tile-l.long «Инициатива»
+  мелко 11px: span.tile-l «Скорость»
+  мелко 10px: span.tile-l.long «Бонус мастерства»
+dark-360 sheet-portrait:
+  мелко 11px: span.tile-l «Сила»
+  мелко 11px: span.tile-l «Ловкость»
+  мелко 10px: span.tile-l.long «Телосложение»
+  мелко 11px: span.tile-l «Интеллект»
+  мелко 11px: span.tile-l «Мудрость»
+  мелко 11px: span.tile-l «Харизма»
+  мелко 11px: span.tile-l «КД»
+  мелко 10px: span.tile-l.long «Инициатива»
+  мелко 11px: span.tile-l «Скорость»
+  мелко 10px: span.tile-l.long «Бонус мастерства»
+dark-360 hero-edit:
+  мелко 11px: span.tile-l «Сила»
+  мелко 11px: span.tile-l «Ловкость»
+  мелко 10px: span.tile-l.long «Телосложение»
+  мелко 11px: span.tile-l «Интеллект»
+  мелко 11px: span.tile-l «Мудрость»
+  мелко 11px: span.tile-l «Харизма»
+  мелко 11px: span.tile-l «КД»
+  мелко 10px: span.tile-l.long «Инициатива»
+  мелко 11px: span.tile-l «Скорость»
+  мелко 10px: span.tile-l.long «Бонус мастерства»
+dark-390 hero:
+  мелко 11px: span.tile-l «Сила»
+  мелко 11px: span.tile-l «Ловкость»
+  мелко 10px: span.tile-l.long «Телосложение»
+  мелко 11px: span.tile-l «Интеллект»
+  мелко 11px: span.tile-l «Мудрость»
+  мелко 11px: span.tile-l «Харизма»
+  мелко 11px: span.tile-l «КД»
+  мелко 10px: span.tile-l.long «Инициатива»
+  мелко 11px: span.tile-l «Скорость»
+  мелко 10px: span.tile-l.long «Бонус мастерства»
+dark-390 sheet-dmg:
+  мелко 11px: span.tile-l «Сила»
+  мелко 11px: span.tile-l «Ловкость»
+  мелко 10px: span.tile-l.long «Телосложение»
+  мелко 11px: span.tile-l «Интеллект»
+  мелко 11px: span.tile-l «Мудрость»
+  мелко 11px: span.tile-l «Харизма»
+  мелко 11px: span.tile-l «КД»
+  мелко 10px: span.tile-l.long «Инициатива»
+  мелко 11px: span.tile-l «Скорость»
+  мелко 10px: span.tile-l.long «Бонус мастерства»
+dark-390 sheet-stat:
+  мелко 11px: span.tile-l «Сила»
+  мелко 11px: span.tile-l «Ловкость»
+  мелко 10px: span.tile-l.long «Телосложение»
+  мелко 11px: span.tile-l «Интеллект»
+  мелко 11px: span.tile-l «Мудрость»
+  мелко 11px: span.tile-l «Харизма»
+  мелко 11px: span.tile-l «КД»
+  мелко 10px: span.tile-l.long «Инициатива»
+  мелко 11px: span.tile-l «Скорость»
+  мелко 10px: span.tile-l.long «Бонус мастерства»
+dark-390 sheet-track-edit:
+  мелко 11px: span.tile-l «Сила»
+  мелко 11px: span.tile-l «Ловкость»
+  мелко 10px: span.tile-l.long «Телосложение»
+  мелко 11px: span.tile-l «Интеллект»
+  мелко 11px: span.tile-l «Мудрость»
+  мелко 11px: span.tile-l «Харизма»
+  мелко 11px: span.tile-l «КД»
+  мелко 10px: span.tile-l.long «Инициатива»
+  мелко 11px: span.tile-l «Скорость»
+  мелко 10px: span.tile-l.long «Бонус мастерства»
+dark-390 sheet-profile:
+  мелко 11px: span.tile-l «Сила»
+  мелко 11px: span.tile-l «Ловкость»
+  мелко 10px: span.tile-l.long «Телосложение»
+  мелко 11px: span.tile-l «Интеллект»
+  мелко 11px: span.tile-l «Мудрость»
+  мелко 11px: span.tile-l «Харизма»
+  мелко 11px: span.tile-l «КД»
+  мелко 10px: span.tile-l.long «Инициатива»
+  мелко 11px: span.tile-l «Скорость»
+  мелко 10px: span.tile-l.long «Бонус мастерства»
+dark-390 sheet-portrait:
+  мелко 11px: span.tile-l «Сила»
+  мелко 11px: span.tile-l «Ловкость»
+  мелко 10px: span.tile-l.long «Телосложение»
+  мелко 11px: span.tile-l «Интеллект»
+  мелко 11px: span.tile-l «Мудрость»
+  мелко 11px: span.tile-l «Харизма»
+  мелко 11px: span.tile-l «КД»
+  мелко 10px: span.tile-l.long «Инициатива»
+  мелко 11px: span.tile-l «Скорость»
+  мелко 10px: span.tile-l.long «Бонус мастерства»
+dark-390 hero-edit:
+  мелко 11px: span.tile-l «Сила»
+  мелко 11px: span.tile-l «Ловкость»
+  мелко 10px: span.tile-l.long «Телосложение»
+  мелко 11px: span.tile-l «Интеллект»
+  мелко 11px: span.tile-l «Мудрость»
+  мелко 11px: span.tile-l «Харизма»
+  мелко 11px: span.tile-l «КД»
+  мелко 10px: span.tile-l.long «Инициатива»
+  мелко 11px: span.tile-l «Скорость»
+  мелко 10px: span.tile-l.long «Бонус мастерства»
+dark-412 hero:
+  мелко 11px: span.tile-l «Сила»
+  мелко 11px: span.tile-l «Ловкость»
+  мелко 10px: span.tile-l.long «Телосложение»
+  мелко 11px: span.tile-l «Интеллект»
+  мелко 11px: span.tile-l «Мудрость»
+  мелко 11px: span.tile-l «Харизма»
+  мелко 11px: span.tile-l «КД»
+  мелко 10px: span.tile-l.long «Инициатива»
+  мелко 11px: span.tile-l «Скорость»
+  мелко 10px: span.tile-l.long «Бонус мастерства»
+dark-412 sheet-dmg:
+  мелко 11px: span.tile-l «Сила»
+  мелко 11px: span.tile-l «Ловкость»
+  мелко 10px: span.tile-l.long «Телосложение»
+  мелко 11px: span.tile-l «Интеллект»
+  мелко 11px: span.tile-l «Мудрость»
+  мелко 11px: span.tile-l «Харизма»
+  мелко 11px: span.tile-l «КД»
+  мелко 10px: span.tile-l.long «Инициатива»
+  мелко 11px: span.tile-l «Скорость»
+  мелко 10px: span.tile-l.long «Бонус мастерства»
+dark-412 sheet-stat:
+  мелко 11px: span.tile-l «Сила»
+  мелко 11px: span.tile-l «Ловкость»
+  мелко 10px: span.tile-l.long «Телосложение»
+  мелко 11px: span.tile-l «Интеллект»
+  мелко 11px: span.tile-l «Мудрость»
+  мелко 11px: span.tile-l «Харизма»
+  мелко 11px: span.tile-l «КД»
+  мелко 10px: span.tile-l.long «Инициатива»
+  мелко 11px: span.tile-l «Скорость»
+  мелко 10px: span.tile-l.long «Бонус мастерства»
+dark-412 sheet-track-edit:
+  мелко 11px: span.tile-l «Сила»
+  мелко 11px: span.tile-l «Ловкость»
+  мелко 10px: span.tile-l.long «Телосложение»
+  мелко 11px: span.tile-l «Интеллект»
+  мелко 11px: span.tile-l «Мудрость»
+  мелко 11px: span.tile-l «Харизма»
+  мелко 11px: span.tile-l «КД»
+  мелко 10px: span.tile-l.long «Инициатива»
+  мелко 11px: span.tile-l «Скорость»
+  мелко 10px: span.tile-l.long «Бонус мастерства»
+dark-412 sheet-profile:
+  мелко 11px: span.tile-l «Сила»
+  мелко 11px: span.tile-l «Ловкость»
+  мелко 10px: span.tile-l.long «Телосложение»
+  мелко 11px: span.tile-l «Интеллект»
+  мелко 11px: span.tile-l «Мудрость»
+  мелко 11px: span.tile-l «Харизма»
+  мелко 11px: span.tile-l «КД»
+  мелко 10px: span.tile-l.long «Инициатива»
+  мелко 11px: span.tile-l «Скорость»
+  мелко 10px: span.tile-l.long «Бонус мастерства»
+dark-412 sheet-portrait:
+  мелко 11px: span.tile-l «Сила»
+  мелко 11px: span.tile-l «Ловкость»
+  мелко 10px: span.tile-l.long «Телосложение»
+  мелко 11px: span.tile-l «Интеллект»
+  мелко 11px: span.tile-l «Мудрость»
+  мелко 11px: span.tile-l «Харизма»
+  мелко 11px: span.tile-l «КД»
+  мелко 10px: span.tile-l.long «Инициатива»
+  мелко 11px: span.tile-l «Скорость»
+  мелко 10px: span.tile-l.long «Бонус мастерства»
+dark-412 hero-edit:
+  мелко 11px: span.tile-l «Сила»
+  мелко 11px: span.tile-l «Ловкость»
+  мелко 10px: span.tile-l.long «Телосложение»
+  мелко 11px: span.tile-l «Интеллект»
+  мелко 11px: span.tile-l «Мудрость»
+  мелко 11px: span.tile-l «Харизма»
+  мелко 11px: span.tile-l «КД»
+  мелко 10px: span.tile-l.long «Инициатива»
+  мелко 11px: span.tile-l «Скорость»
+  мелко 10px: span.tile-l.long «Бонус мастерства»
+dark-768 hero:
+  мелко 11px: span.tile-l «Сила»
+  мелко 11px: span.tile-l «Ловкость»
+  мелко 10px: span.tile-l.long «Телосложение»
+  мелко 11px: span.tile-l «Интеллект»
+  мелко 11px: span.tile-l «Мудрость»
+  мелко 11px: span.tile-l «Харизма»
+  мелко 11px: span.tile-l «КД»
+  мелко 10px: span.tile-l.long «Инициатива»
+  мелко 11px: span.tile-l «Скорость»
+  мелко 10px: span.tile-l.long «Бонус мастерства»
+dark-768 sheet-dmg:
+  мелко 11px: span.tile-l «Сила»
+  мелко 11px: span.tile-l «Ловкость»
+  мелко 10px: span.tile-l.long «Телосложение»
+  мелко 11px: span.tile-l «Интеллект»
+  мелко 11px: span.tile-l «Мудрость»
+  мелко 11px: span.tile-l «Харизма»
+  мелко 11px: span.tile-l «КД»
+  мелко 10px: span.tile-l.long «Инициатива»
+  мелко 11px: span.tile-l «Скорость»
+  мелко 10px: span.tile-l.long «Бонус мастерства»
+dark-768 sheet-stat:
+  мелко 11px: span.tile-l «Сила»
+  мелко 11px: span.tile-l «Ловкость»
+  мелко 10px: span.tile-l.long «Телосложение»
+  мелко 11px: span.tile-l «Интеллект»
+  мелко 11px: span.tile-l «Мудрость»
+  мелко 11px: span.tile-l «Харизма»
+  мелко 11px: span.tile-l «КД»
+  мелко 10px: span.tile-l.long «Инициатива»
+  мелко 11px: span.tile-l «Скорость»
+  мелко 10px: span.tile-l.long «Бонус мастерства»
+dark-768 sheet-track-edit:
+  мелко 11px: span.tile-l «Сила»
+  мелко 11px: span.tile-l «Ловкость»
+  мелко 10px: span.tile-l.long «Телосложение»
+  мелко 11px: span.tile-l «Интеллект»
+  мелко 11px: span.tile-l «Мудрость»
+  мелко 11px: span.tile-l «Харизма»
+  мелко 11px: span.tile-l «КД»
+  мелко 10px: span.tile-l.long «Инициатива»
+  мелко 11px: span.tile-l «Скорость»
+  мелко 10px: span.tile-l.long «Бонус мастерства»
+dark-768 sheet-profile:
+  мелко 11px: span.tile-l «Сила»
+  мелко 11px: span.tile-l «Ловкость»
+  мелко 10px: span.tile-l.long «Телосложение»
+  мелко 11px: span.tile-l «Интеллект»
+  мелко 11px: span.tile-l «Мудрость»
+  мелко 11px: span.tile-l «Харизма»
+  мелко 11px: span.tile-l «КД»
+  мелко 10px: span.tile-l.long «Инициатива»
+  мелко 11px: span.tile-l «Скорость»
+  мелко 10px: span.tile-l.long «Бонус мастерства»
+dark-768 sheet-portrait:
+  мелко 11px: span.tile-l «Сила»
+  мелко 11px: span.tile-l «Ловкость»
+  мелко 10px: span.tile-l.long «Телосложение»
+  мелко 11px: span.tile-l «Интеллект»
+  мелко 11px: span.tile-l «Мудрость»
+  мелко 11px: span.tile-l «Харизма»
+  мелко 11px: span.tile-l «КД»
+  мелко 10px: span.tile-l.long «Инициатива»
+  мелко 11px: span.tile-l «Скорость»
+  мелко 10px: span.tile-l.long «Бонус мастерства»
+dark-768 hero-edit:
+  мелко 11px: span.tile-l «Сила»
+  мелко 11px: span.tile-l «Ловкость»
+  мелко 10px: span.tile-l.long «Телосложение»
+  мелко 11px: span.tile-l «Интеллект»
+  мелко 11px: span.tile-l «Мудрость»
+  мелко 11px: span.tile-l «Харизма»
+  мелко 11px: span.tile-l «КД»
+  мелко 10px: span.tile-l.long «Инициатива»
+  мелко 11px: span.tile-l «Скорость»
+  мелко 10px: span.tile-l.long «Бонус мастерства»
+dark-768 skills:
+  мелко 11px: span.tile-l «Сила»
+  мелко 11px: span.tile-l «Ловкость»
+  мелко 10px: span.tile-l.long «Телосложение»
+  мелко 11px: span.tile-l «Интеллект»
+  мелко 11px: span.tile-l «Мудрость»
+  мелко 11px: span.tile-l «Харизма»
+  мелко 11px: span.tile-l «КД»
+  мелко 10px: span.tile-l.long «Инициатива»
+  мелко 11px: span.tile-l «Скорость»
+  мелко 10px: span.tile-l.long «Бонус мастерства»
+dark-768 sheet-skill:
+  мелко 11px: span.tile-l «Сила»
+  мелко 11px: span.tile-l «Ловкость»
+  мелко 10px: span.tile-l.long «Телосложение»
+  мелко 11px: span.tile-l «Интеллект»
+  мелко 11px: span.tile-l «Мудрость»
+  мелко 11px: span.tile-l «Харизма»
+  мелко 11px: span.tile-l «КД»
+  мелко 10px: span.tile-l.long «Инициатива»
+  мелко 11px: span.tile-l «Скорость»
+  мелко 10px: span.tile-l.long «Бонус мастерства»
+dark-768 bag:
+  мелко 11px: span.tile-l «Сила»
+  мелко 11px: span.tile-l «Ловкость»
+  мелко 10px: span.tile-l.long «Телосложение»
+  мелко 11px: span.tile-l «Интеллект»
+  мелко 11px: span.tile-l «Мудрость»
+  мелко 11px: span.tile-l «Харизма»
+  мелко 11px: span.tile-l «КД»
+  мелко 10px: span.tile-l.long «Инициатива»
+  мелко 11px: span.tile-l «Скорость»
+  мелко 10px: span.tile-l.long «Бонус мастерства»
+dark-768 sheet-item:
+  мелко 11px: span.tile-l «Сила»
+  мелко 11px: span.tile-l «Ловкость»
+  мелко 10px: span.tile-l.long «Телосложение»
+  мелко 11px: span.tile-l «Интеллект»
+  мелко 11px: span.tile-l «Мудрость»
+  мелко 11px: span.tile-l «Харизма»
+  мелко 11px: span.tile-l «КД»
+  мелко 10px: span.tile-l.long «Инициатива»
+  мелко 11px: span.tile-l «Скорость»
+  мелко 10px: span.tile-l.long «Бонус мастерства»
+dark-768 sheet-money:
+  мелко 11px: span.tile-l «Сила»
+  мелко 11px: span.tile-l «Ловкость»
+  мелко 10px: span.tile-l.long «Телосложение»
+  мелко 11px: span.tile-l «Интеллект»
+  мелко 11px: span.tile-l «Мудрость»
+  мелко 11px: span.tile-l «Харизма»
+  мелко 11px: span.tile-l «КД»
+  мелко 10px: span.tile-l.long «Инициатива»
+  мелко 11px: span.tile-l «Скорость»
+  мелко 10px: span.tile-l.long «Бонус мастерства»
+dark-768 notes:
+  мелко 11px: span.tile-l «Сила»
+  мелко 11px: span.tile-l «Ловкость»
+  мелко 10px: span.tile-l.long «Телосложение»
+  мелко 11px: span.tile-l «Интеллект»
+  мелко 11px: span.tile-l «Мудрость»
+  мелко 11px: span.tile-l «Харизма»
+  мелко 11px: span.tile-l «КД»
+  мелко 10px: span.tile-l.long «Инициатива»
+  мелко 11px: span.tile-l «Скорость»
+  мелко 10px: span.tile-l.long «Бонус мастерства»
+dark-768 sheet-note:
+  мелко 11px: span.tile-l «Сила»
+  мелко 11px: span.tile-l «Ловкость»
+  мелко 10px: span.tile-l.long «Телосложение»
+  мелко 11px: span.tile-l «Интеллект»
+  мелко 11px: span.tile-l «Мудрость»
+  мелко 11px: span.tile-l «Харизма»
+  мелко 11px: span.tile-l «КД»
+  мелко 10px: span.tile-l.long «Инициатива»
+  мелко 11px: span.tile-l «Скорость»
+  мелко 10px: span.tile-l.long «Бонус мастерства»
+dark-768 sheet-menu:
+  мелко 11px: span.tile-l «Сила»
+  мелко 11px: span.tile-l «Ловкость»
+  мелко 10px: span.tile-l.long «Телосложение»
+  мелко 11px: span.tile-l «Интеллект»
+  мелко 11px: span.tile-l «Мудрость»
+  мелко 11px: span.tile-l «Харизма»
+  мелко 11px: span.tile-l «КД»
+  мелко 10px: span.tile-l.long «Инициатива»
+  мелко 11px: span.tile-l «Скорость»
+  мелко 10px: span.tile-l.long «Бонус мастерства»
+dark-1280 hero:
+  мелко 11px: span.tile-l «Сила»
+  мелко 11px: span.tile-l «Ловкость»
+  мелко 10px: span.tile-l.long «Телосложение»
+  мелко 11px: span.tile-l «Интеллект»
+  мелко 11px: span.tile-l «Мудрость»
+  мелко 11px: span.tile-l «Харизма»
+  мелко 11px: span.tile-l «КД»
+  мелко 10px: span.tile-l.long «Инициатива»
+  мелко 11px: span.tile-l «Скорость»
+  мелко 10px: span.tile-l.long «Бонус мастерства»
+dark-1280 sheet-dmg:
+  мелко 11px: span.tile-l «Сила»
+  мелко 11px: span.tile-l «Ловкость»
+  мелко 10px: span.tile-l.long «Телосложение»
+  мелко 11px: span.tile-l «Интеллект»
+  мелко 11px: span.tile-l «Мудрость»
+  мелко 11px: span.tile-l «Харизма»
+  мелко 11px: span.tile-l «КД»
+  мелко 10px: span.tile-l.long «Инициатива»
+  мелко 11px: span.tile-l «Скорость»
+  мелко 10px: span.tile-l.long «Бонус мастерства»
+dark-1280 sheet-stat:
+  мелко 11px: span.tile-l «Сила»
+  мелко 11px: span.tile-l «Ловкость»
+  мелко 10px: span.tile-l.long «Телосложение»
+  мелко 11px: span.tile-l «Интеллект»
+  мелко 11px: span.tile-l «Мудрость»
+  мелко 11px: span.tile-l «Харизма»
+  мелко 11px: span.tile-l «КД»
+  мелко 10px: span.tile-l.long «Инициатива»
+  мелко 11px: span.tile-l «Скорость»
+  мелко 10px: span.tile-l.long «Бонус мастерства»
+dark-1280 sheet-track-edit:
+  мелко 11px: span.tile-l «Сила»
+  мелко 11px: span.tile-l «Ловкость»
+  мелко 10px: span.tile-l.long «Телосложение»
+  мелко 11px: span.tile-l «Интеллект»
+  мелко 11px: span.tile-l «Мудрость»
+  мелко 11px: span.tile-l «Харизма»
+  мелко 11px: span.tile-l «КД»
+  мелко 10px: span.tile-l.long «Инициатива»
+  мелко 11px: span.tile-l «Скорость»
+  мелко 10px: span.tile-l.long «Бонус мастерства»
+dark-1280 sheet-profile:
+  мелко 11px: span.tile-l «Сила»
+  мелко 11px: span.tile-l «Ловкость»
+  мелко 10px: span.tile-l.long «Телосложение»
+  мелко 11px: span.tile-l «Интеллект»
+  мелко 11px: span.tile-l «Мудрость»
+  мелко 11px: span.tile-l «Харизма»
+  мелко 11px: span.tile-l «КД»
+  мелко 10px: span.tile-l.long «Инициатива»
+  мелко 11px: span.tile-l «Скорость»
+  мелко 10px: span.tile-l.long «Бонус мастерства»
+dark-1280 sheet-portrait:
+  мелко 11px: span.tile-l «Сила»
+  мелко 11px: span.tile-l «Ловкость»
+  мелко 10px: span.tile-l.long «Телосложение»
+  мелко 11px: span.tile-l «Интеллект»
+  мелко 11px: span.tile-l «Мудрость»
+  мелко 11px: span.tile-l «Харизма»
+  мелко 11px: span.tile-l «КД»
+  мелко 10px: span.tile-l.long «Инициатива»
+  мелко 11px: span.tile-l «Скорость»
+  мелко 10px: span.tile-l.long «Бонус мастерства»
+dark-1280 hero-edit:
+  мелко 11px: span.tile-l «Сила»
+  мелко 11px: span.tile-l «Ловкость»
+  мелко 10px: span.tile-l.long «Телосложение»
+  мелко 11px: span.tile-l «Интеллект»
+  мелко 11px: span.tile-l «Мудрость»
+  мелко 11px: span.tile-l «Харизма»
+  мелко 11px: span.tile-l «КД»
+  мелко 10px: span.tile-l.long «Инициатива»
+  мелко 11px: span.tile-l «Скорость»
+  мелко 10px: span.tile-l.long «Бонус мастерства»
+dark-1280 skills:
+  мелко 11px: span.tile-l «Сила»
+  мелко 11px: span.tile-l «Ловкость»
+  мелко 10px: span.tile-l.long «Телосложение»
+  мелко 11px: span.tile-l «Интеллект»
+  мелко 11px: span.tile-l «Мудрость»
+  мелко 11px: span.tile-l «Харизма»
+  мелко 11px: span.tile-l «КД»
+  мелко 10px: span.tile-l.long «Инициатива»
+  мелко 11px: span.tile-l «Скорость»
+  мелко 10px: span.tile-l.long «Бонус мастерства»
+dark-1280 sheet-skill:
+  мелко 11px: span.tile-l «Сила»
+  мелко 11px: span.tile-l «Ловкость»
+  мелко 10px: span.tile-l.long «Телосложение»
+  мелко 11px: span.tile-l «Интеллект»
+  мелко 11px: span.tile-l «Мудрость»
+  мелко 11px: span.tile-l «Харизма»
+  мелко 11px: span.tile-l «КД»
+  мелко 10px: span.tile-l.long «Инициатива»
+  мелко 11px: span.tile-l «Скорость»
+  мелко 10px: span.tile-l.long «Бонус мастерства»
+dark-1280 bag:
+  мелко 11px: span.tile-l «Сила»
+  мелко 11px: span.tile-l «Ловкость»
+  мелко 10px: span.tile-l.long «Телосложение»
+  мелко 11px: span.tile-l «Интеллект»
+  мелко 11px: span.tile-l «Мудрость»
+  мелко 11px: span.tile-l «Харизма»
+  мелко 11px: span.tile-l «КД»
+  мелко 10px: span.tile-l.long «Инициатива»
+  мелко 11px: span.tile-l «Скорость»
+  мелко 10px: span.tile-l.long «Бонус мастерства»
+dark-1280 sheet-item:
+  мелко 11px: span.tile-l «Сила»
+  мелко 11px: span.tile-l «Ловкость»
+  мелко 10px: span.tile-l.long «Телосложение»
+  мелко 11px: span.tile-l «Интеллект»
+  мелко 11px: span.tile-l «Мудрость»
+  мелко 11px: span.tile-l «Харизма»
+  мелко 11px: span.tile-l «КД»
+  мелко 10px: span.tile-l.long «Инициатива»
+  мелко 11px: span.tile-l «Скорость»
+  мелко 10px: span.tile-l.long «Бонус мастерства»
+dark-1280 sheet-money:
+  мелко 11px: span.tile-l «Сила»
+  мелко 11px: span.tile-l «Ловкость»
+  мелко 10px: span.tile-l.long «Телосложение»
+  мелко 11px: span.tile-l «Интеллект»
+  мелко 11px: span.tile-l «Мудрость»
+  мелко 11px: span.tile-l «Харизма»
+  мелко 11px: span.tile-l «КД»
+  мелко 10px: span.tile-l.long «Инициатива»
+  мелко 11px: span.tile-l «Скорость»
+  мелко 10px: span.tile-l.long «Бонус мастерства»
+dark-1280 notes:
+  мелко 11px: span.tile-l «Сила»
+  мелко 11px: span.tile-l «Ловкость»
+  мелко 10px: span.tile-l.long «Телосложение»
+  мелко 11px: span.tile-l «Интеллект»
+  мелко 11px: span.tile-l «Мудрость»
+  мелко 11px: span.tile-l «Харизма»
+  мелко 11px: span.tile-l «КД»
+  мелко 10px: span.tile-l.long «Инициатива»
+  мелко 11px: span.tile-l «Скорость»
+  мелко 10px: span.tile-l.long «Бонус мастерства»
+dark-1280 sheet-note:
+  мелко 11px: span.tile-l «Сила»
+  мелко 11px: span.tile-l «Ловкость»
+  мелко 10px: span.tile-l.long «Телосложение»
+  мелко 11px: span.tile-l «Интеллект»
+  мелко 11px: span.tile-l «Мудрость»
+  мелко 11px: span.tile-l «Харизма»
+  мелко 11px: span.tile-l «КД»
+  мелко 10px: span.tile-l.long «Инициатива»
+  мелко 11px: span.tile-l «Скорость»
+  мелко 10px: span.tile-l.long «Бонус мастерства»
+dark-1280 sheet-menu:
+  мелко 11px: span.tile-l «Сила»
+  мелко 11px: span.tile-l «Ловкость»
+  мелко 10px: span.tile-l.long «Телосложение»
+  мелко 11px: span.tile-l «Интеллект»
+  мелко 11px: span.tile-l «Мудрость»
+  мелко 11px: span.tile-l «Харизма»
+  мелко 11px: span.tile-l «КД»
+  мелко 10px: span.tile-l.long «Инициатива»
+  мелко 11px: span.tile-l «Скорость»
+  мелко 10px: span.tile-l.long «Бонус мастерства»
+light-360 hero:
+  мелко 11px: span.tile-l «Сила»
+  мелко 11px: span.tile-l «Ловкость»
+  мелко 10px: span.tile-l.long «Телосложение»
+  мелко 11px: span.tile-l «Интеллект»
+  мелко 11px: span.tile-l «Мудрость»
+  мелко 11px: span.tile-l «Харизма»
+  мелко 11px: span.tile-l «КД»
+  мелко 10px: span.tile-l.long «Инициатива»
+  мелко 11px: span.tile-l «Скорость»
+  мелко 10px: span.tile-l.long «Бонус мастерства»
+light-360 sheet-dmg:
+  мелко 11px: span.tile-l «Сила»
+  мелко 11px: span.tile-l «Ловкость»
+  мелко 10px: span.tile-l.long «Телосложение»
+  мелко 11px: span.tile-l «Интеллект»
+  мелко 11px: span.tile-l «Мудрость»
+  мелко 11px: span.tile-l «Харизма»
+  мелко 11px: span.tile-l «КД»
+  мелко 10px: span.tile-l.long «Инициатива»
+  мелко 11px: span.tile-l «Скорость»
+  мелко 10px: span.tile-l.long «Бонус мастерства»
+light-360 sheet-stat:
+  мелко 11px: span.tile-l «Сила»
+  мелко 11px: span.tile-l «Ловкость»
+  мелко 10px: span.tile-l.long «Телосложение»
+  мелко 11px: span.tile-l «Интеллект»
+  мелко 11px: span.tile-l «Мудрость»
+  мелко 11px: span.tile-l «Харизма»
+  мелко 11px: span.tile-l «КД»
+  мелко 10px: span.tile-l.long «Инициатива»
+  мелко 11px: span.tile-l «Скорость»
+  мелко 10px: span.tile-l.long «Бонус мастерства»
+light-360 sheet-track-edit:
+  мелко 11px: span.tile-l «Сила»
+  мелко 11px: span.tile-l «Ловкость»
+  мелко 10px: span.tile-l.long «Телосложение»
+  мелко 11px: span.tile-l «Интеллект»
+  мелко 11px: span.tile-l «Мудрость»
+  мелко 11px: span.tile-l «Харизма»
+  мелко 11px: span.tile-l «КД»
+  мелко 10px: span.tile-l.long «Инициатива»
+  мелко 11px: span.tile-l «Скорость»
+  мелко 10px: span.tile-l.long «Бонус мастерства»
+light-360 sheet-profile:
+  мелко 11px: span.tile-l «Сила»
+  мелко 11px: span.tile-l «Ловкость»
+  мелко 10px: span.tile-l.long «Телосложение»
+  мелко 11px: span.tile-l «Интеллект»
+  мелко 11px: span.tile-l «Мудрость»
+  мелко 11px: span.tile-l «Харизма»
+  мелко 11px: span.tile-l «КД»
+  мелко 10px: span.tile-l.long «Инициатива»
+  мелко 11px: span.tile-l «Скорость»
+  мелко 10px: span.tile-l.long «Бонус мастерства»
+light-360 sheet-portrait:
+  мелко 11px: span.tile-l «Сила»
+  мелко 11px: span.tile-l «Ловкость»
+  мелко 10px: span.tile-l.long «Телосложение»
+  мелко 11px: span.tile-l «Интеллект»
+  мелко 11px: span.tile-l «Мудрость»
+  мелко 11px: span.tile-l «Харизма»
+  мелко 11px: span.tile-l «КД»
+  мелко 10px: span.tile-l.long «Инициатива»
+  мелко 11px: span.tile-l «Скорость»
+  мелко 10px: span.tile-l.long «Бонус мастерства»
+light-360 hero-edit:
+  мелко 11px: span.tile-l «Сила»
+  мелко 11px: span.tile-l «Ловкость»
+  мелко 10px: span.tile-l.long «Телосложение»
+  мелко 11px: span.tile-l «Интеллект»
+  мелко 11px: span.tile-l «Мудрость»
+  мелко 11px: span.tile-l «Харизма»
+  мелко 11px: span.tile-l «КД»
+  мелко 10px: span.tile-l.long «Инициатива»
+  мелко 11px: span.tile-l «Скорость»
+  мелко 10px: span.tile-l.long «Бонус мастерства»
+light-390 hero:
+  мелко 11px: span.tile-l «Сила»
+  мелко 11px: span.tile-l «Ловкость»
+  мелко 10px: span.tile-l.long «Телосложение»
+  мелко 11px: span.tile-l «Интеллект»
+  мелко 11px: span.tile-l «Мудрость»
+  мелко 11px: span.tile-l «Харизма»
+  мелко 11px: span.tile-l «КД»
+  мелко 10px: span.tile-l.long «Инициатива»
+  мелко 11px: span.tile-l «Скорость»
+  мелко 10px: span.tile-l.long «Бонус мастерства»
+light-390 sheet-dmg:
+  мелко 11px: span.tile-l «Сила»
+  мелко 11px: span.tile-l «Ловкость»
+  мелко 10px: span.tile-l.long «Телосложение»
+  мелко 11px: span.tile-l «Интеллект»
+  мелко 11px: span.tile-l «Мудрость»
+  мелко 11px: span.tile-l «Харизма»
+  мелко 11px: span.tile-l «КД»
+  мелко 10px: span.tile-l.long «Инициатива»
+  мелко 11px: span.tile-l «Скорость»
+  мелко 10px: span.tile-l.long «Бонус мастерства»
+light-390 sheet-stat:
+  мелко 11px: span.tile-l «Сила»
+  мелко 11px: span.tile-l «Ловкость»
+  мелко 10px: span.tile-l.long «Телосложение»
+  мелко 11px: span.tile-l «Интеллект»
+  мелко 11px: span.tile-l «Мудрость»
+  мелко 11px: span.tile-l «Харизма»
+  мелко 11px: span.tile-l «КД»
+  мелко 10px: span.tile-l.long «Инициатива»
+  мелко 11px: span.tile-l «Скорость»
+  мелко 10px: span.tile-l.long «Бонус мастерства»
+light-390 sheet-track-edit:
+  мелко 11px: span.tile-l «Сила»
+  мелко 11px: span.tile-l «Ловкость»
+  мелко 10px: span.tile-l.long «Телосложение»
+  мелко 11px: span.tile-l «Интеллект»
+  мелко 11px: span.tile-l «Мудрость»
+  мелко 11px: span.tile-l «Харизма»
+  мелко 11px: span.tile-l «КД»
+  мелко 10px: span.tile-l.long «Инициатива»
+  мелко 11px: span.tile-l «Скорость»
+  мелко 10px: span.tile-l.long «Бонус мастерства»
+light-390 sheet-profile:
+  мелко 11px: span.tile-l «Сила»
+  мелко 11px: span.tile-l «Ловкость»
+  мелко 10px: span.tile-l.long «Телосложение»
+  мелко 11px: span.tile-l «Интеллект»
+  мелко 11px: span.tile-l «Мудрость»
+  мелко 11px: span.tile-l «Харизма»
+  мелко 11px: span.tile-l «КД»
+  мелко 10px: span.tile-l.long «Инициатива»
+  мелко 11px: span.tile-l «Скорость»
+  мелко 10px: span.tile-l.long «Бонус мастерства»
+light-390 sheet-portrait:
+  мелко 11px: span.tile-l «Сила»
+  мелко 11px: span.tile-l «Ловкость»
+  мелко 10px: span.tile-l.long «Телосложение»
+  мелко 11px: span.tile-l «Интеллект»
+  мелко 11px: span.tile-l «Мудрость»
+  мелко 11px: span.tile-l «Харизма»
+  мелко 11px: span.tile-l «КД»
+  мелко 10px: span.tile-l.long «Инициатива»
+  мелко 11px: span.tile-l «Скорость»
+  мелко 10px: span.tile-l.long «Бонус мастерства»
+light-390 hero-edit:
+  мелко 11px: span.tile-l «Сила»
+  мелко 11px: span.tile-l «Ловкость»
+  мелко 10px: span.tile-l.long «Телосложение»
+  мелко 11px: span.tile-l «Интеллект»
+  мелко 11px: span.tile-l «Мудрость»
+  мелко 11px: span.tile-l «Харизма»
+  мелко 11px: span.tile-l «КД»
+  мелко 10px: span.tile-l.long «Инициатива»
+  мелко 11px: span.tile-l «Скорость»
+  мелко 10px: span.tile-l.long «Бонус мастерства»
+light-412 hero:
+  мелко 11px: span.tile-l «Сила»
+  мелко 11px: span.tile-l «Ловкость»
+  мелко 10px: span.tile-l.long «Телосложение»
+  мелко 11px: span.tile-l «Интеллект»
+  мелко 11px: span.tile-l «Мудрость»
+  мелко 11px: span.tile-l «Харизма»
+  мелко 11px: span.tile-l «КД»
+  мелко 10px: span.tile-l.long «Инициатива»
+  мелко 11px: span.tile-l «Скорость»
+  мелко 10px: span.tile-l.long «Бонус мастерства»
+light-412 sheet-dmg:
+  мелко 11px: span.tile-l «Сила»
+  мелко 11px: span.tile-l «Ловкость»
+  мелко 10px: span.tile-l.long «Телосложение»
+  мелко 11px: span.tile-l «Интеллект»
+  мелко 11px: span.tile-l «Мудрость»
+  мелко 11px: span.tile-l «Харизма»
+  мелко 11px: span.tile-l «КД»
+  мелко 10px: span.tile-l.long «Инициатива»
+  мелко 11px: span.tile-l «Скорость»
+  мелко 10px: span.tile-l.long «Бонус мастерства»
+light-412 sheet-stat:
+  мелко 11px: span.tile-l «Сила»
+  мелко 11px: span.tile-l «Ловкость»
+  мелко 10px: span.tile-l.long «Телосложение»
+  мелко 11px: span.tile-l «Интеллект»
+  мелко 11px: span.tile-l «Мудрость»
+  мелко 11px: span.tile-l «Харизма»
+  мелко 11px: span.tile-l «КД»
+  мелко 10px: span.tile-l.long «Инициатива»
+  мелко 11px: span.tile-l «Скорость»
+  мелко 10px: span.tile-l.long «Бонус мастерства»
+light-412 sheet-track-edit:
+  мелко 11px: span.tile-l «Сила»
+  мелко 11px: span.tile-l «Ловкость»
+  мелко 10px: span.tile-l.long «Телосложение»
+  мелко 11px: span.tile-l «Интеллект»
+  мелко 11px: span.tile-l «Мудрость»
+  мелко 11px: span.tile-l «Харизма»
+  мелко 11px: span.tile-l «КД»
+  мелко 10px: span.tile-l.long «Инициатива»
+  мелко 11px: span.tile-l «Скорость»
+  мелко 10px: span.tile-l.long «Бонус мастерства»
+light-412 sheet-profile:
+  мелко 11px: span.tile-l «Сила»
+  мелко 11px: span.tile-l «Ловкость»
+  мелко 10px: span.tile-l.long «Телосложение»
+  мелко 11px: span.tile-l «Интеллект»
+  мелко 11px: span.tile-l «Мудрость»
+  мелко 11px: span.tile-l «Харизма»
+  мелко 11px: span.tile-l «КД»
+  мелко 10px: span.tile-l.long «Инициатива»
+  мелко 11px: span.tile-l «Скорость»
+  мелко 10px: span.tile-l.long «Бонус мастерства»
+light-412 sheet-portrait:
+  мелко 11px: span.tile-l «Сила»
+  мелко 11px: span.tile-l «Ловкость»
+  мелко 10px: span.tile-l.long «Телосложение»
+  мелко 11px: span.tile-l «Интеллект»
+  мелко 11px: span.tile-l «Мудрость»
+  мелко 11px: span.tile-l «Харизма»
+  мелко 11px: span.tile-l «КД»
+  мелко 10px: span.tile-l.long «Инициатива»
+  мелко 11px: span.tile-l «Скорость»
+  мелко 10px: span.tile-l.long «Бонус мастерства»
+light-412 hero-edit:
+  мелко 11px: span.tile-l «Сила»
+  мелко 11px: span.tile-l «Ловкость»
+  мелко 10px: span.tile-l.long «Телосложение»
+  мелко 11px: span.tile-l «Интеллект»
+  мелко 11px: span.tile-l «Мудрость»
+  мелко 11px: span.tile-l «Харизма»
+  мелко 11px: span.tile-l «КД»
+  мелко 10px: span.tile-l.long «Инициатива»
+  мелко 11px: span.tile-l «Скорость»
+  мелко 10px: span.tile-l.long «Бонус мастерства»
+light-768 hero:
+  мелко 11px: span.tile-l «Сила»
+  мелко 11px: span.tile-l «Ловкость»
+  мелко 10px: span.tile-l.long «Телосложение»
+  мелко 11px: span.tile-l «Интеллект»
+  мелко 11px: span.tile-l «Мудрость»
+  мелко 11px: span.tile-l «Харизма»
+  мелко 11px: span.tile-l «КД»
+  мелко 10px: span.tile-l.long «Инициатива»
+  мелко 11px: span.tile-l «Скорость»
+  мелко 10px: span.tile-l.long «Бонус мастерства»
+light-768 sheet-dmg:
+  мелко 11px: span.tile-l «Сила»
+  мелко 11px: span.tile-l «Ловкость»
+  мелко 10px: span.tile-l.long «Телосложение»
+  мелко 11px: span.tile-l «Интеллект»
+  мелко 11px: span.tile-l «Мудрость»
+  мелко 11px: span.tile-l «Харизма»
+  мелко 11px: span.tile-l «КД»
+  мелко 10px: span.tile-l.long «Инициатива»
+  мелко 11px: span.tile-l «Скорость»
+  мелко 10px: span.tile-l.long «Бонус мастерства»
+light-768 sheet-stat:
+  мелко 11px: span.tile-l «Сила»
+  мелко 11px: span.tile-l «Ловкость»
+  мелко 10px: span.tile-l.long «Телосложение»
+  мелко 11px: span.tile-l «Интеллект»
+  мелко 11px: span.tile-l «Мудрость»
+  мелко 11px: span.tile-l «Харизма»
+  мелко 11px: span.tile-l «КД»
+  мелко 10px: span.tile-l.long «Инициатива»
+  мелко 11px: span.tile-l «Скорость»
+  мелко 10px: span.tile-l.long «Бонус мастерства»
+light-768 sheet-track-edit:
+  мелко 11px: span.tile-l «Сила»
+  мелко 11px: span.tile-l «Ловкость»
+  мелко 10px: span.tile-l.long «Телосложение»
+  мелко 11px: span.tile-l «Интеллект»
+  мелко 11px: span.tile-l «Мудрость»
+  мелко 11px: span.tile-l «Харизма»
+  мелко 11px: span.tile-l «КД»
+  мелко 10px: span.tile-l.long «Инициатива»
+  мелко 11px: span.tile-l «Скорость»
+  мелко 10px: span.tile-l.long «Бонус мастерства»
+light-768 sheet-profile:
+  мелко 11px: span.tile-l «Сила»
+  мелко 11px: span.tile-l «Ловкость»
+  мелко 10px: span.tile-l.long «Телосложение»
+  мелко 11px: span.tile-l «Интеллект»
+  мелко 11px: span.tile-l «Мудрость»
+  мелко 11px: span.tile-l «Харизма»
+  мелко 11px: span.tile-l «КД»
+  мелко 10px: span.tile-l.long «Инициатива»
+  мелко 11px: span.tile-l «Скорость»
+  мелко 10px: span.tile-l.long «Бонус мастерства»
+light-768 sheet-portrait:
+  мелко 11px: span.tile-l «Сила»
+  мелко 11px: span.tile-l «Ловкость»
+  мелко 10px: span.tile-l.long «Телосложение»
+  мелко 11px: span.tile-l «Интеллект»
+  мелко 11px: span.tile-l «Мудрость»
+  мелко 11px: span.tile-l «Харизма»
+  мелко 11px: span.tile-l «КД»
+  мелко 10px: span.tile-l.long «Инициатива»
+  мелко 11px: span.tile-l «Скорость»
+  мелко 10px: span.tile-l.long «Бонус мастерства»
+light-768 hero-edit:
+  мелко 11px: span.tile-l «Сила»
+  мелко 11px: span.tile-l «Ловкость»
+  мелко 10px: span.tile-l.long «Телосложение»
+  мелко 11px: span.tile-l «Интеллект»
+  мелко 11px: span.tile-l «Мудрость»
+  мелко 11px: span.tile-l «Харизма»
+  мелко 11px: span.tile-l «КД»
+  мелко 10px: span.tile-l.long «Инициатива»
+  мелко 11px: span.tile-l «Скорость»
+  мелко 10px: span.tile-l.long «Бонус мастерства»
+light-768 skills:
+  мелко 11px: span.tile-l «Сила»
+  мелко 11px: span.tile-l «Ловкость»
+  мелко 10px: span.tile-l.long «Телосложение»
+  мелко 11px: span.tile-l «Интеллект»
+  мелко 11px: span.tile-l «Мудрость»
+  мелко 11px: span.tile-l «Харизма»
+  мелко 11px: span.tile-l «КД»
+  мелко 10px: span.tile-l.long «Инициатива»
+  мелко 11px: span.tile-l «Скорость»
+  мелко 10px: span.tile-l.long «Бонус мастерства»
+light-768 sheet-skill:
+  мелко 11px: span.tile-l «Сила»
+  мелко 11px: span.tile-l «Ловкость»
+  мелко 10px: span.tile-l.long «Телосложение»
+  мелко 11px: span.tile-l «Интеллект»
+  мелко 11px: span.tile-l «Мудрость»
+  мелко 11px: span.tile-l «Харизма»
+  мелко 11px: span.tile-l «КД»
+  мелко 10px: span.tile-l.long «Инициатива»
+  мелко 11px: span.tile-l «Скорость»
+  мелко 10px: span.tile-l.long «Бонус мастерства»
+light-768 bag:
+  мелко 11px: span.tile-l «Сила»
+  мелко 11px: span.tile-l «Ловкость»
+  мелко 10px: span.tile-l.long «Телосложение»
+  мелко 11px: span.tile-l «Интеллект»
+  мелко 11px: span.tile-l «Мудрость»
+  мелко 11px: span.tile-l «Харизма»
+  мелко 11px: span.tile-l «КД»
+  мелко 10px: span.tile-l.long «Инициатива»
+  мелко 11px: span.tile-l «Скорость»
+  мелко 10px: span.tile-l.long «Бонус мастерства»
+light-768 sheet-item:
+  мелко 11px: span.tile-l «Сила»
+  мелко 11px: span.tile-l «Ловкость»
+  мелко 10px: span.tile-l.long «Телосложение»
+  мелко 11px: span.tile-l «Интеллект»
+  мелко 11px: span.tile-l «Мудрость»
+  мелко 11px: span.tile-l «Харизма»
+  мелко 11px: span.tile-l «КД»
+  мелко 10px: span.tile-l.long «Инициатива»
+  мелко 11px: span.tile-l «Скорость»
+  мелко 10px: span.tile-l.long «Бонус мастерства»
+light-768 sheet-money:
+  мелко 11px: span.tile-l «Сила»
+  мелко 11px: span.tile-l «Ловкость»
+  мелко 10px: span.tile-l.long «Телосложение»
+  мелко 11px: span.tile-l «Интеллект»
+  мелко 11px: span.tile-l «Мудрость»
+  мелко 11px: span.tile-l «Харизма»
+  мелко 11px: span.tile-l «КД»
+  мелко 10px: span.tile-l.long «Инициатива»
+  мелко 11px: span.tile-l «Скорость»
+  мелко 10px: span.tile-l.long «Бонус мастерства»
+light-768 notes:
+  мелко 11px: span.tile-l «Сила»
+  мелко 11px: span.tile-l «Ловкость»
+  мелко 10px: span.tile-l.long «Телосложение»
+  мелко 11px: span.tile-l «Интеллект»
+  мелко 11px: span.tile-l «Мудрость»
+  мелко 11px: span.tile-l «Харизма»
+  мелко 11px: span.tile-l «КД»
+  мелко 10px: span.tile-l.long «Инициатива»
+  мелко 11px: span.tile-l «Скорость»
+  мелко 10px: span.tile-l.long «Бонус мастерства»
+light-768 sheet-note:
+  мелко 11px: span.tile-l «Сила»
+  мелко 11px: span.tile-l «Ловкость»
+  мелко 10px: span.tile-l.long «Телосложение»
+  мелко 11px: span.tile-l «Интеллект»
+  мелко 11px: span.tile-l «Мудрость»
+  мелко 11px: span.tile-l «Харизма»
+  мелко 11px: span.tile-l «КД»
+  мелко 10px: span.tile-l.long «Инициатива»
+  мелко 11px: span.tile-l «Скорость»
+  мелко 10px: span.tile-l.long «Бонус мастерства»
+light-768 sheet-menu:
+  мелко 11px: span.tile-l «Сила»
+  мелко 11px: span.tile-l «Ловкость»
+  мелко 10px: span.tile-l.long «Телосложение»
+  мелко 11px: span.tile-l «Интеллект»
+  мелко 11px: span.tile-l «Мудрость»
+  мелко 11px: span.tile-l «Харизма»
+  мелко 11px: span.tile-l «КД»
+  мелко 10px: span.tile-l.long «Инициатива»
+  мелко 11px: span.tile-l «Скорость»
+  мелко 10px: span.tile-l.long «Бонус мастерства»
+light-1280 hero:
+  мелко 11px: span.tile-l «Сила»
+  мелко 11px: span.tile-l «Ловкость»
+  мелко 10px: span.tile-l.long «Телосложение»
+  мелко 11px: span.tile-l «Интеллект»
+  мелко 11px: span.tile-l «Мудрость»
+  мелко 11px: span.tile-l «Харизма»
+  мелко 11px: span.tile-l «КД»
+  мелко 10px: span.tile-l.long «Инициатива»
+  мелко 11px: span.tile-l «Скорость»
+  мелко 10px: span.tile-l.long «Бонус мастерства»
+light-1280 sheet-dmg:
+  мелко 11px: span.tile-l «Сила»
+  мелко 11px: span.tile-l «Ловкость»
+  мелко 10px: span.tile-l.long «Телосложение»
+  мелко 11px: span.tile-l «Интеллект»
+  мелко 11px: span.tile-l «Мудрость»
+  мелко 11px: span.tile-l «Харизма»
+  мелко 11px: span.tile-l «КД»
+  мелко 10px: span.tile-l.long «Инициатива»
+  мелко 11px: span.tile-l «Скорость»
+  мелко 10px: span.tile-l.long «Бонус мастерства»
+light-1280 sheet-stat:
+  мелко 11px: span.tile-l «Сила»
+  мелко 11px: span.tile-l «Ловкость»
+  мелко 10px: span.tile-l.long «Телосложение»
+  мелко 11px: span.tile-l «Интеллект»
+  мелко 11px: span.tile-l «Мудрость»
+  мелко 11px: span.tile-l «Харизма»
+  мелко 11px: span.tile-l «КД»
+  мелко 10px: span.tile-l.long «Инициатива»
+  мелко 11px: span.tile-l «Скорость»
+  мелко 10px: span.tile-l.long «Бонус мастерства»
+light-1280 sheet-track-edit:
+  мелко 11px: span.tile-l «Сила»
+  мелко 11px: span.tile-l «Ловкость»
+  мелко 10px: span.tile-l.long «Телосложение»
+  мелко 11px: span.tile-l «Интеллект»
+  мелко 11px: span.tile-l «Мудрость»
+  мелко 11px: span.tile-l «Харизма»
+  мелко 11px: span.tile-l «КД»
+  мелко 10px: span.tile-l.long «Инициатива»
+  мелко 11px: span.tile-l «Скорость»
+  мелко 10px: span.tile-l.long «Бонус мастерства»
+light-1280 sheet-profile:
+  мелко 11px: span.tile-l «Сила»
+  мелко 11px: span.tile-l «Ловкость»
+  мелко 10px: span.tile-l.long «Телосложение»
+  мелко 11px: span.tile-l «Интеллект»
+  мелко 11px: span.tile-l «Мудрость»
+  мелко 11px: span.tile-l «Харизма»
+  мелко 11px: span.tile-l «КД»
+  мелко 10px: span.tile-l.long «Инициатива»
+  мелко 11px: span.tile-l «Скорость»
+  мелко 10px: span.tile-l.long «Бонус мастерства»
+light-1280 sheet-portrait:
+  мелко 11px: span.tile-l «Сила»
+  мелко 11px: span.tile-l «Ловкость»
+  мелко 10px: span.tile-l.long «Телосложение»
+  мелко 11px: span.tile-l «Интеллект»
+  мелко 11px: span.tile-l «Мудрость»
+  мелко 11px: span.tile-l «Харизма»
+  мелко 11px: span.tile-l «КД»
+  мелко 10px: span.tile-l.long «Инициатива»
+  мелко 11px: span.tile-l «Скорость»
+  мелко 10px: span.tile-l.long «Бонус мастерства»
+light-1280 hero-edit:
+  мелко 11px: span.tile-l «Сила»
+  мелко 11px: span.tile-l «Ловкость»
+  мелко 10px: span.tile-l.long «Телосложение»
+  мелко 11px: span.tile-l «Интеллект»
+  мелко 11px: span.tile-l «Мудрость»
+  мелко 11px: span.tile-l «Харизма»
+  мелко 11px: span.tile-l «КД»
+  мелко 10px: span.tile-l.long «Инициатива»
+  мелко 11px: span.tile-l «Скорость»
+  мелко 10px: span.tile-l.long «Бонус мастерства»
+light-1280 skills:
+  мелко 11px: span.tile-l «Сила»
+  мелко 11px: span.tile-l «Ловкость»
+  мелко 10px: span.tile-l.long «Телосложение»
+  мелко 11px: span.tile-l «Интеллект»
+  мелко 11px: span.tile-l «Мудрость»
+  мелко 11px: span.tile-l «Харизма»
+  мелко 11px: span.tile-l «КД»
+  мелко 10px: span.tile-l.long «Инициатива»
+  мелко 11px: span.tile-l «Скорость»
+  мелко 10px: span.tile-l.long «Бонус мастерства»
+light-1280 sheet-skill:
+  мелко 11px: span.tile-l «Сила»
+  мелко 11px: span.tile-l «Ловкость»
+  мелко 10px: span.tile-l.long «Телосложение»
+  мелко 11px: span.tile-l «Интеллект»
+  мелко 11px: span.tile-l «Мудрость»
+  мелко 11px: span.tile-l «Харизма»
+  мелко 11px: span.tile-l «КД»
+  мелко 10px: span.tile-l.long «Инициатива»
+  мелко 11px: span.tile-l «Скорость»
+  мелко 10px: span.tile-l.long «Бонус мастерства»
+light-1280 bag:
+  мелко 11px: span.tile-l «Сила»
+  мелко 11px: span.tile-l «Ловкость»
+  мелко 10px: span.tile-l.long «Телосложение»
+  мелко 11px: span.tile-l «Интеллект»
+  мелко 11px: span.tile-l «Мудрость»
+  мелко 11px: span.tile-l «Харизма»
+  мелко 11px: span.tile-l «КД»
+  мелко 10px: span.tile-l.long «Инициатива»
+  мелко 11px: span.tile-l «Скорость»
+  мелко 10px: span.tile-l.long «Бонус мастерства»
+light-1280 sheet-item:
+  мелко 11px: span.tile-l «Сила»
+  мелко 11px: span.tile-l «Ловкость»
+  мелко 10px: span.tile-l.long «Телосложение»
+  мелко 11px: span.tile-l «Интеллект»
+  мелко 11px: span.tile-l «Мудрость»
+  мелко 11px: span.tile-l «Харизма»
+  мелко 11px: span.tile-l «КД»
+  мелко 10px: span.tile-l.long «Инициатива»
+  мелко 11px: span.tile-l «Скорость»
+  мелко 10px: span.tile-l.long «Бонус мастерства»
+light-1280 sheet-money:
+  мелко 11px: span.tile-l «Сила»
+  мелко 11px: span.tile-l «Ловкость»
+  мелко 10px: span.tile-l.long «Телосложение»
+  мелко 11px: span.tile-l «Интеллект»
+  мелко 11px: span.tile-l «Мудрость»
+  мелко 11px: span.tile-l «Харизма»
+  мелко 11px: span.tile-l «КД»
+  мелко 10px: span.tile-l.long «Инициатива»
+  мелко 11px: span.tile-l «Скорость»
+  мелко 10px: span.tile-l.long «Бонус мастерства»
+light-1280 notes:
+  мелко 11px: span.tile-l «Сила»
+  мелко 11px: span.tile-l «Ловкость»
+  мелко 10px: span.tile-l.long «Телосложение»
+  мелко 11px: span.tile-l «Интеллект»
+  мелко 11px: span.tile-l «Мудрость»
+  мелко 11px: span.tile-l «Харизма»
+  мелко 11px: span.tile-l «КД»
+  мелко 10px: span.tile-l.long «Инициатива»
+  мелко 11px: span.tile-l «Скорость»
+  мелко 10px: span.tile-l.long «Бонус мастерства»
+light-1280 sheet-note:
+  мелко 11px: span.tile-l «Сила»
+  мелко 11px: span.tile-l «Ловкость»
+  мелко 10px: span.tile-l.long «Телосложение»
+  мелко 11px: span.tile-l «Интеллект»
+  мелко 11px: span.tile-l «Мудрость»
+  мелко 11px: span.tile-l «Харизма»
+  мелко 11px: span.tile-l «КД»
+  мелко 10px: span.tile-l.long «Инициатива»
+  мелко 11px: span.tile-l «Скорость»
+  мелко 10px: span.tile-l.long «Бонус мастерства»
+light-1280 sheet-menu:
+  мелко 11px: span.tile-l «Сила»
+  мелко 11px: span.tile-l «Ловкость»
+  мелко 10px: span.tile-l.long «Телосложение»
+  мелко 11px: span.tile-l «Интеллект»
+  мелко 11px: span.tile-l «Мудрость»
+  мелко 11px: span.tile-l «Харизма»
+  мелко 11px: span.tile-l «КД»
+  мелко 10px: span.tile-l.long «Инициатива»
+  мелко 11px: span.tile-l «Скорость»
+  мелко 10px: span.tile-l.long «Бонус мастерства»

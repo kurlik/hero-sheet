@@ -24,8 +24,13 @@ export const BLOCK_TYPES = {
   note: { title: 'Заметка', icon: 'type', hint: 'Свободный текст: языки, владения, черты' },
 };
 
+// Сетка экрана «Герой»: 12 колонок, ряд 0,5rem. w — ширина в колонках, h — высота в рядах (0 — по содержимому).
+export const GRID = { cols: 12, minW: 4, minH: 8, maxH: 400 };
+export const clampW = w => Math.min(GRID.cols, Math.max(GRID.minW, Math.round(w) || GRID.cols));
+export const clampH = h => (h > 0 ? Math.min(GRID.maxH, Math.max(GRID.minH, Math.round(h))) : 0);
+
 export function newBlock(type) {
-  const b = { id: uid(), type, title: BLOCK_TYPES[type] ? BLOCK_TYPES[type].title : 'Блок' };
+  const b = { id: uid(), type, title: BLOCK_TYPES[type] ? BLOCK_TYPES[type].title : 'Блок', w: GRID.cols, h: 0 };
   if (type === 'note') b.text = '';
   else if (type !== 'pinned') b.items = [];
   return b;
@@ -70,7 +75,7 @@ export function normalizeHero(h) {
   else if (p && typeof p.p === 'string' && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(p.p)) out.portrait = { p: p.p };
   out.info = arr(h.info).map(f => ({ id: id(f.id), k: str(f.k, 60), v: str(f.v, 200) }));
   out.blocks = arr(h.blocks).filter(b => b && BLOCK_TYPES[b.type]).map(b => {
-    const o = { id: id(b.id), type: b.type, title: str(b.title, 60) };
+    const o = { id: id(b.id), type: b.type, title: str(b.title, 60), w: clampW(num(b.w, GRID.cols)), h: clampH(num(b.h, 0)) };
     if (b.type === 'note') o.text = str(b.text, 20000);
     if (b.type === 'stats') o.items = arr(b.items).map(s => ({ id: id(s.id), name: str(s.name, 40), value: str(s.value, 20), sub: str(s.sub, 20), note: str(s.note, 4000) }));
     if (b.type === 'tracks') o.items = arr(b.items).map(t => ({
@@ -94,6 +99,12 @@ export function normalizeHero(h) {
   })));
   out.notes = arr(h.notes).map(n => ({ id: id(n.id), title: str(n.title, 120), text: str(n.text, 50000), t: num(n.t, Date.now()) }));
   return out;
+}
+
+// Уровень: строка профиля «Уровень 5» (или «Ур.», «Lvl») показывается кружком на портрете
+const LEVEL_KEY = /^\s*(уровень|ур\.?|lvl|lv|level)\s*$/i;
+export function levelField(h) {
+  return (h.info || []).find(f => LEVEL_KEY.test(f.k) && f.v.trim() && f.v.trim().length <= 3) || null;
 }
 
 // ---------- числа в строках ----------
