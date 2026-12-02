@@ -69,9 +69,11 @@ if ('serviceWorker' in navigator && location.protocol !== 'file:' && !window.LH_
         const w = reg.installing;
         if (w) w.addEventListener('statechange', () => { if (w.state === 'installed') offer(w); });
       });
-      let reloading = false;
+      // Первое открытие: новый SW берёт страницу под себя (clients.claim) — это не обновление, перезагружать не надо
+      let reloading = false, ctrl = navigator.serviceWorker.controller;
       navigator.serviceWorker.addEventListener('controllerchange', () => {
-        if (reloading) return;
+        const had = ctrl; ctrl = navigator.serviceWorker.controller;
+        if (reloading || !had) return;
         reloading = true;
         flush();
         location.reload();
