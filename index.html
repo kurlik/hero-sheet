@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="ru" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<title>Лист героя</title>
+<meta name="description" content="Лист персонажа для настольных ролевых игр: характеристики, шкалы, навыки, сумка и записи. Работает без интернета.">
+<meta name="theme-color" content="#0b0f17">
+<meta name="color-scheme" content="dark light">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Лист героя">
+<meta name="format-detection" content="telephone=no">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png" type="image/png">
+<link rel="icon" href="icons/emblem.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="preload" href="fonts/inter-cyr.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/inter-lat.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/app.css">
+<link rel="modulepreload" href="js/vendor/preact-htm.js">
+<link rel="modulepreload" href="js/store.js">
+<link rel="modulepreload" href="js/model.js">
+<link rel="modulepreload" href="js/ui.js">
+<link rel="modulepreload" href="js/hero.js">
+<link rel="modulepreload" href="js/lists.js">
+<link rel="modulepreload" href="js/menu.js">
+<link rel="modulepreload" href="js/app.js">
+<script>
+  // тема до загрузки скриптов, чтобы не мигало
+  try {
+    var ix = JSON.parse(localStorage.getItem('lh:index') || 'null'), st = ix && ix.settings || {};
+    var th = st.theme === 'light' ? 'light' : st.theme === 'auto' ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : 'dark';
+    document.documentElement.dataset.theme = th;
+    if (st.scale) document.documentElement.style.fontSize = (st.scale * 100) + '%';
+  } catch (e) {}
+</script>
+</head>
+<body>
+<div id="app"><div class="boot"><img src="icons/emblem.svg" alt="" width="72" height="72"></div></div>
+<noscript><p style="padding:24px;color:#ebe5d6">Для листа героя нужен JavaScript.</p></noscript>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

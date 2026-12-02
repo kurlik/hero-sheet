@@ -1,0 +1,655 @@
+// Экран «Герой»: шапка, блоки (характеристики, шкалы, состояния, под рукой, заметки) и их шторки.
+import { html, useState, useRef, useEffect } from './vendor/preact-htm.js';
+import { S, hero, change, openSheet, pushPage, closeSheet, buzz, toast } from './store.js';
+import {
+  Icon, Frame, Field, AutoText, Segmented, Stepper, Keypad, Empty, Grip, moveIn, registerSheet, primeKeyboard, useAutoFocus,
+} from './ui.js';
+import {
+  uid, BLOCK_TYPES, TRACK_KINDS, COLORS, newBlock, newTrack, newStat, stepValue, pretty, dndMod, hasNumber, applyTrack,
+  RACES, CLASSES, portraitSrc,
+} from './model.js';
+
+const findBlock = (h, bid) => h.blocks.find(b => b.id === bid);
+const findIn = (h, bid, iid) => { const b = findBlock(h, bid); return b && b.items ? b.items.find(x => x.id === iid) : null; };
+
+export function subtitle(h) {
+  return h.info.filter(f => f.v.trim()).map(f => (/^\d+$/.test(f.v.trim()) && f.k ? `${f.k} ${f.v.trim()}` : f.v.trim())).join(' · ');
+}
+
+export function Portrait({ h, size = 'm', onClick }) {
+  const src = portraitSrc(h.portrait);
+  const letter = (h.name || '?').trim().charAt(0).toUpperCase() || '?';
+  const inner = src
+    ? html`<img src=${src} alt="" draggable="false" loading="lazy" />`
+    : html`<span class="pt-letter">${letter}</span>`;
+  return onClick
+    ? html`<button class=${'portrait pt-' + size} aria-label="Портрет" onClick=${onClick}>${inner}</button>`
+    : html`<span class=${'portrait pt-' + size}>${inner}</span>`;
+}
+
+// ---------- экран ----------
+export function HeroPane() {
+  const h = hero();
+  const edit = S.ui.edit;
+  const openProfile = () => openSheet('profile');
+  return html`
+    <div class="pane-in hero-pane">
+      <button class="hero-head" onClick=${openProfile} aria-label="Профиль героя">
+        <${Portrait} h=${h} size="l" />
+        <div class="hero-id">
+          <div class=${'hero-name' + (h.name ? '' : ' ph')}>${h.name || 'Безымянный герой'}</div>
+          <div class="hero-sub">${subtitle(h) || 'Коснись, чтобы вписать расу, класс, уровень…'}</div>
+        </div>
+        <${Icon} n="chevron-right" cls="hero-go" />
+      </button>
+      ${h.blocks.length === 0 ? html`
+        <${Empty} icon="layers" title="Лист пока пуст"
+          text="Собери его под своего героя: добавь блоки, а в них — свои характеристики, шкалы и заметки. Всё можно переименовать, переставить и удалить." >
+          <button class="btn primary" onClick=${() => openSheet('block-add')}><${Icon} n="plus" /> Добавить блок</button>
+        <//>` : html`
+        <div class="blocks">
+          ${h.blocks.map((b, i) => html`<${Block} key=${b.id} b=${b} i=${i} edit=${edit} />`)}
+        </div>
+        <button class="add-block" onClick=${() => openSheet('block-add')}><${Icon} n="plus" /> Добавить блок</button>`}
+    </div>`;
+}
+
+function Block({ b, edit }) {
+  const h = hero();
+  const T = BLOCK_TYPES[b.type];
+  const onDropBlock = (from, to) => change(hh => moveIn(hh.blocks, from, to));
+  const del = () => change(hh => { hh.blocks = hh.blocks.filter(x => x.id !== b.id); }, `Блок «${b.title || T.title}» удалён`);
+  let action = null;
+  if (!edit) {
+    if (b.type === 'stats') action = html`<button class="blk-act" aria-label="Добавить характеристику" onClick=${() => addStat(b.id)}><${Icon} n="plus" /></button>`;
+    if (b.type === 'tracks') action = html`<button class="blk-act" aria-label="Добавить шкалу" onClick=${() => addTrack(b.id)}><${Icon} n="plus" /></button>`;
+    if (b.type === 'conds') action = html`<button class="blk-act" aria-label="Добавить состояние" onClick=${() => { primeKeyboard(); openSheet('cond-add', { bid: b.id }); }}><${Icon} n="plus" /></button>`;
+    if (b.type === 'note') action = html`<button class="blk-act" aria-label="Изменить заметку" onClick=${() => { primeKeyboard(); openSheet('note-block', { bid: b.id }); }}><${Icon} n="pencil" /></button>`;
+  }
+  // «Под рукой» без предметов вне правки не показываем
+  const pinned = b.type === 'pinned' ? pinnedItems(h) : null;
+  if (b.type === 'pinned' && !edit && pinned.length === 0) return html`<div data-dg class="blk-hidden"></div>`;
+  return html`
+    <section class=${'blk blk-' + b.type} data-dg>
+      <header class="blk-h">
+        ${edit ? html`
+          <${Grip} onDrop=${onDropBlock} label="Перетащить блок" />
+          <input class="inp blk-title-in" value=${b.title} placeholder=${T.title} maxLength="60" aria-label="Название блока"
+            onInput=${e => change(hh => { findBlock(hh, b.id).title = e.currentTarget.value; })} />
+          <button class="icon-btn danger" aria-label="Удалить блок" onClick=${del}><${Icon} n="trash-2" /></button>` : html`
+          <h3 class="blk-t">${b.title || T.title}</h3>
+          <span class="blk-line"></span>
+          ${action}`}
+      </header>
+      ${b.type === 'stats' ? html`<${StatsBody} b=${b} edit=${edit} />` : null}
+      ${b.type === 'tracks' ? html`<${TracksBody} b=${b} edit=${edit} />` : null}
+      ${b.type === 'conds' ? html`<${CondsBody} b=${b} edit=${edit} />` : null}
+      ${b.type === 'pinned' ? html`<${PinnedBody} items=${pinned} edit=${edit} />` : null}
+      ${b.type === 'note' ? html`<${NoteBody} b=${b} />` : null}
+    </section>`;
+}
+
+// ---------- характеристики ----------
+function useWidth(ref) {
+  const [w, setW] = useState(0);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    setW(el.clientWidth);
+    if (!window.ResizeObserver) return;
+    const ro = new ResizeObserver(() => setW(el.clientWidth));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  return w;
+}
+// Сколько плиток в ряд: не уже 84 px и чтобы последний ряд был как можно полнее
+export function tileCols(n, w, min = 84, gap = 8) {
+  if (n <= 1) return 1;
+  const maxC = Math.max(2, Math.floor((w + gap) / (min + gap)));
+  if (n <= maxC) return n;
+  let best = maxC, bestEmpty = Infinity;
+  for (let c = maxC; c >= 2; c--) {
+    const empty = Math.ceil(n / c) * c - n;
+    if (empty < bestEmpty) { best = c; bestEmpty = empty; }
+  }
+  return best;
+}
+function addStat(bid) {
+  const s = newStat();
+  change(hh => findBlock(hh, bid).items.push(s));
+  primeKeyboard();
+  openSheet('stat', { bid, sid: s.id, isNew: true });
+}
+function StatsBody({ b, edit }) {
+  const ref = useRef(null);
+  const w = useWidth(ref);
+  const n = b.items.length;
+  // самое длинное слово в подписи задаёт ширину плитки, чтобы подписи не рвались по слогам без нужды
+  const longest = b.items.reduce((m, s) => Math.max(m, ...String(s.name || '').split(/\s+/).map(x => x.length)), 0);
+  const cols = tileCols(n, w || 320, Math.min(104, Math.max(84, Math.round(longest * 8.8 + 18))));
+  const onDrop = (from, to) => change(hh => moveIn(findBlock(hh, b.id).items, from, to));
+  return html`
+    <div class="tiles-wrap" ref=${ref}>
+      ${n === 0 ? html`<button class="blk-empty" onClick=${() => addStat(b.id)}><${Icon} n="plus" /> Добавить характеристику</button>` : html`
+      <div class="tiles" style=${'--cols:' + cols}>
+        ${b.items.map(s => {
+          const v = pretty(s.value || '—');
+          const sz = v.length <= 3 ? '' : v.length <= 5 ? ' mid' : ' small';
+          return html`
+          <div class="tile-cell" data-dg key=${s.id}>
+            <button class="tile" onClick=${() => openSheet('stat', { bid: b.id, sid: s.id })}>
+              <span class="tile-l">${s.name || 'Без названия'}</span>
+              <span class=${'tile-v' + sz}>${v}</span>
+              ${s.sub ? html`<span class="tile-s">${pretty(s.sub)}</span>` : null}
+            </button>
+            ${edit ? html`<div class="tile-edit"><${Grip} onDrop=${onDrop} grid=${true} /><button class="icon-btn danger sm" aria-label="Удалить"
+              onClick=${() => change(hh => { const bb = findBlock(hh, b.id); bb.items = bb.items.filter(x => x.id !== s.id); }, `«${s.name || 'Характеристика'}» удалена`)}><${Icon} n="x" /></button></div>` : null}
+          </div>`;
+        })}
+      </div>`}
+    </div>`;
+}
+
+function StatSheet({ bid, sid, isNew, depth }) {
+  const h = hero();
+  const s = h && findIn(h, bid, sid);
+  const nameRef = useRef(null);
+  useAutoFocus(nameRef, !!isNew);
+  useEffect(() => () => {
+    // новая плитка без имени и без изменений — не оставляем мусор
+    if (!isNew) return;
+    const hh = hero(); const ss = hh && findIn(hh, bid, sid);
+    if (ss && !ss.name.trim() && ss.value === '10' && !ss.sub && !ss.note) change(x => { const bb = findBlock(x, bid); if (bb) bb.items = bb.items.filter(i => i.id !== sid); });
+  }, []);
+  if (!s) return html`<${Frame} title="Характеристика" depth=${depth}><${Empty} title="Уже удалено" /><//>`;
+  const set = (k, v) => change(hh => { findIn(hh, bid, sid)[k] = v; });
+  const hint = dndMod(s.value);
+  const del = () => { change(hh => { const bb = findBlock(hh, bid); bb.items = bb.items.filter(x => x.id !== sid); }, `«${s.name || 'Характеристика'}» удалена`); closeSheet(); };
+  return html`
+    <${Frame} title=${isNew ? 'Новая характеристика' : (s.name || 'Характеристика')} depth=${depth}
+      foot=${html`${!isNew ? html`<button class="btn ghost danger" onClick=${del}><${Icon} n="trash-2" /> Удалить</button>` : null}<button class="btn primary grow" onClick=${() => closeSheet()}>Готово</button>`}>
+      <${Field} label="Название">
+        <input ref=${nameRef} class="inp" value=${s.name} maxLength="40" placeholder="Например, Сила или КД" onInput=${e => set('name', e.currentTarget.value)} />
+      <//>
+      <div class="field"><span class="field-l">Значение</span>
+        <${Stepper} big value=${s.value} onStep=${d => set('value', stepValue(s.value, d))}>
+          <input class="inp step-in" value=${s.value} maxLength="20" inputmode="text" aria-label="Значение" onInput=${e => set('value', e.currentTarget.value)} />
+        <//>
+      </div>
+      <${Field} label="Доп. значение (модификатор, бонус)">
+        <div class="inp-row">
+          <input class="inp" value=${s.sub} maxLength="20" placeholder="Например, +2" onInput=${e => set('sub', e.currentTarget.value)} />
+          ${hint && hint !== s.sub ? html`<button class="chip" onClick=${() => { buzz(); set('sub', hint); }} title="Модификатор по правилам D&D">${pretty(hint)} по D&D</button>` : null}
+        </div>
+      <//>
+      <${Field} label="Заметка">
+        <${AutoText} value=${s.note} placeholder="Пояснение, откуда число, спасбросок…" onInput=${v => set('note', v)} />
+      <//>
+    <//>`;
+}
+registerSheet('stat', StatSheet);
+
+// ---------- шкалы ----------
+function addTrack(bid) {
+  const t = newTrack('bar');
+  t.name = '';
+  change(hh => findBlock(hh, bid).items.push(t));
+  primeKeyboard();
+  openSheet('track-edit', { bid, tid: t.id, isNew: true });
+}
+function restoreAll(bid) {
+  change(hh => findBlock(hh, bid).items.forEach(t => { if (t.max > 0 && t.kind !== 'counter') { t.cur = t.max; t.temp = 0; } }), 'Шкалы восстановлены');
+}
+const pct = (a, m) => (m > 0 ? Math.max(0, Math.min(100, (a / m) * 100)) : 0);
+const tName = t => t.name || TRACK_KINDS[t.kind].label;
+
+function TracksBody({ b, edit }) {
+  const onDrop = (from, to) => change(hh => moveIn(findBlock(hh, b.id).items, from, to));
+  if (!b.items.length) return html`<button class="blk-empty" onClick=${() => addTrack(b.id)}><${Icon} n="plus" /> Добавить шкалу</button>`;
+  const spent = !edit && b.items.some(t => t.max > 0 && t.kind !== 'counter' && (t.cur < t.max || t.temp));
+  return html`
+    <div class="tracks">
+      ${b.items.map(t => html`<${Track} key=${t.id} t=${t} bid=${b.id} edit=${edit} onDrop=${onDrop} />`)}
+    </div>
+    ${spent ? html`<button class="restore" onClick=${() => restoreAll(b.id)}><${Icon} n="rotate-ccw" /> Восстановить всё до максимума</button>` : null}`;
+}
+function Track({ t, bid, edit, onDrop }) {
+  const prev = useRef(t.cur);
+  const bumped = prev.current !== t.cur;
+  useEffect(() => { prev.current = t.cur; });
+  const open = mode => openSheet('track', { bid, tid: t.id, mode });
+  const del = () => change(hh => { const bb = findBlock(hh, bid); bb.items = bb.items.filter(x => x.id !== t.id); }, `Шкала «${tName(t)}» удалена`);
+  const editBits = edit ? html`<${Grip} onDrop=${onDrop} />` : null;
+  const delBtn = edit ? html`<button class="icon-btn danger sm" aria-label="Удалить шкалу" onClick=${del}><${Icon} n="x" /></button>` : null;
+  const low = t.max > 0 && t.cur / t.max <= 0.25;
+  if (t.kind === 'health' || t.kind === 'bar') {
+    const big = t.kind === 'health';
+    const tempW = big && t.temp > 0 ? Math.min(100 - pct(t.cur, t.max), pct(t.temp, t.max)) : 0;
+    return html`
+      <div class=${`trk trk-${t.kind} c-${t.color}` + (low ? ' low' : '') + (t.cur === 0 && t.max > 0 ? ' zero' : '')} data-dg>
+        <div class="trk-row">
+          ${editBits}
+          <button class="trk-main" onClick=${() => (edit ? openSheet('track-edit', { bid, tid: t.id }) : open(big ? 'dmg' : 'sub'))}>
+            <span class="trk-top">
+              <span class="trk-name">${big ? html`<${Icon} n="heart" cls="trk-ic" />` : null}${tName(t)}</span>
+              <span class="trk-num"><b class=${'num' + (bumped ? ' bump' : '')} key=${t.cur}>${t.cur}</b>${t.max > 0 ? html`<span class="trk-max">/${t.max}</span>` : null}
+                ${t.temp > 0 ? html`<span class="trk-temp"><${Icon} n="shield" />${t.temp}</span>` : null}</span>
+            </span>
+            <span class="bar" role="progressbar" aria-valuenow=${t.cur} aria-valuemin="0" aria-valuemax=${t.max}>
+              <i class="bar-f" style=${'width:' + pct(t.cur, t.max) + '%'}></i>
+              ${tempW ? html`<i class="bar-t" style=${`left:${pct(t.cur, t.max)}%;width:${tempW}%`}></i>` : null}
+            </span>
+          </button>
+          ${delBtn}
+        </div>
+        ${big && !edit ? html`
+          <div class="trk-acts">
+            <button class="btn dmg" onClick=${() => open('dmg')}><${Icon} n="minus" /> Урон</button>
+            <button class="btn heal" onClick=${() => open('heal')}><${Icon} n="plus" /> Лечение</button>
+          </div>` : null}
+      </div>`;
+  }
+  if (t.kind === 'pips') {
+    const tap = i => {
+      buzz();
+      change(hh => { const x = findIn(hh, bid, t.id); x.cur = x.cur >= i ? i - 1 : i; });
+    };
+    return html`
+      <div class=${`trk trk-pips c-${t.color}`} data-dg>
+        <div class="trk-row">
+          ${editBits}
+          <button class="trk-label" onClick=${() => openSheet(edit ? 'track-edit' : 'track', { bid, tid: t.id, mode: 'sub' })}>
+            <span class="trk-name">${tName(t)}</span><span class="trk-count">${t.cur}/${t.max}</span>
+          </button>
+          ${edit ? null : html`<div class="pips" role="group" aria-label=${tName(t)}>
+            ${Array.from({ length: Math.min(t.max, 30) }, (_, k) => html`
+              <button key=${k} class=${'pip' + (k < t.cur ? ' on' : '')} aria-label=${`${k + 1} из ${t.max}`} aria-pressed=${k < t.cur ? 'true' : 'false'}
+                onClick=${() => tap(k + 1)}><i></i></button>`)}
+          </div>`}
+          ${delBtn}
+        </div>
+      </div>`;
+  }
+  // счётчик
+  return html`
+    <div class=${`trk trk-counter c-${t.color}`} data-dg>
+      <div class="trk-row">
+        ${editBits}
+        <button class="trk-label" onClick=${() => openSheet(edit ? 'track-edit' : 'track', { bid, tid: t.id, mode: 'add' })}>
+          <span class="trk-name">${tName(t)}</span>
+        </button>
+        <${Stepper} value=${t.cur} label=${tName(t)} onStep=${d => change(hh => { const x = findIn(hh, bid, t.id); x.cur = Math.max(0, x.cur + d); })}>
+          <button class="step-num" onClick=${() => openSheet('track', { bid, tid: t.id, mode: 'add' })}>${t.cur}</button>
+        <//>
+        ${delBtn}
+      </div>
+    </div>`;
+}
+
+const MODES = {
+  health: [['dmg', 'Урон'], ['heal', 'Лечение'], ['temp', 'Временные'], ['set', 'Задать']],
+  bar: [['sub', 'Отнять'], ['add', 'Добавить'], ['set', 'Задать']],
+  pips: [['sub', 'Отнять'], ['add', 'Добавить'], ['set', 'Задать']],
+  counter: [['sub', 'Отнять'], ['add', 'Добавить'], ['set', 'Задать']],
+};
+function TrackSheet({ bid, tid, mode: mode0, depth }) {
+  const h = hero();
+  const t = h && findIn(h, bid, tid);
+  const modes = t ? MODES[t.kind] : MODES.bar;
+  const [mode, setMode] = useState(modes.some(m => m[0] === mode0) ? mode0 : modes[0][0]);
+  const [val, setVal] = useState('');
+  if (!t) return html`<${Frame} title="Шкала" depth=${depth}><${Empty} title="Уже удалено" /><//>`;
+  const a = parseInt(val || '0', 10);
+  const preview = { ...t };
+  applyTrack(preview, mode, a);
+  const cur = `${t.cur}${t.max > 0 ? ' / ' + t.max : ''}${t.temp > 0 ? ` · врем. ${t.temp}` : ''}`;
+  const next = mode === 'temp' ? `врем. ${t.temp} → ${preview.temp}` : `${t.cur} → ${preview.cur}`;
+  const verb = {
+    dmg: `Нанести ${a || ''} урона`, heal: `Вылечить ${a || ''}`, temp: `Временные: ${a || 0}`, set: `Задать ${a || 0}`,
+    sub: `Отнять ${a || ''}`, add: `Добавить ${a || ''}`,
+  }[mode].replace(/\s+/g, ' ').trim();
+  const can = val !== '' && (mode === 'set' || mode === 'temp' || a > 0);
+  const apply = () => {
+    if (!can) return;
+    const before = t.cur, tb = t.temp;
+    change(hh => applyTrack(findIn(hh, bid, tid), mode, a), mode === 'temp' ? `${tName(t)}: временные ${tb} → ${preview.temp}` : `${tName(t)}: ${before} → ${preview.cur}`);
+    buzz(14);
+    closeSheet();
+  };
+  const full = () => { change(hh => { const x = findIn(hh, bid, tid); x.cur = x.max; x.temp = 0; }, `${tName(t)}: до максимума`); closeSheet(); };
+  const tone = mode === 'dmg' || mode === 'sub' ? 'dmg' : mode === 'heal' || mode === 'add' ? 'heal' : 'neutral';
+  return html`
+    <${Frame} title=${tName(t)} sub=${cur} depth=${depth} cls="track-sheet">
+      <${Segmented} value=${mode} options=${modes} onChange=${m => { setMode(m); if (m === 'set') setVal(String(t.cur)); else if (m === 'temp') setVal(t.temp ? String(t.temp) : ''); else if (mode === 'set' || mode === 'temp') setVal(''); }} />
+      <div class=${'kp-display tone-' + tone}>
+        <span class="kp-num num">${val || '0'}</span>
+        <span class="kp-prev">${val ? next : 'Введи число'}</span>
+      </div>
+      <${Keypad} value=${val} onChange=${setVal} onEnter=${apply} />
+      <button class=${'btn big grow tone-' + tone} disabled=${!can} onClick=${apply}>${verb}</button>
+      <div class="sheet-links">
+        ${t.max > 0 && t.kind !== 'counter' && (t.cur < t.max || t.temp) ? html`<button class="btn ghost" onClick=${full}><${Icon} n="rotate-ccw" /> До максимума</button>` : null}
+        <button class="btn ghost" onClick=${() => pushPage('track-edit', { bid, tid })}><${Icon} n="settings" /> Настроить шкалу</button>
+      </div>
+    <//>`;
+}
+registerSheet('track', TrackSheet);
+
+function TrackEdit({ bid, tid, isNew, depth }) {
+  const h = hero();
+  const t = h && findIn(h, bid, tid);
+  const nameRef = useRef(null);
+  useAutoFocus(nameRef, !!isNew);
+  useEffect(() => () => {
+    if (!isNew) return;
+    const hh = hero(); const x = hh && findIn(hh, bid, tid);
+    if (x && !x.name.trim()) change(z => { findIn(z, bid, tid).name = TRACK_KINDS[x.kind].label; });
+  }, []);
+  if (!t) return html`<${Frame} title="Шкала" depth=${depth}><${Empty} title="Уже удалено" /><//>`;
+  const set = (k, v) => change(hh => { findIn(hh, bid, tid)[k] = v; });
+  const setKind = k => change(hh => {
+    const x = findIn(hh, bid, tid);
+    if (isNew) { const d = newTrack(k); x.kind = k; x.cur = d.cur; x.max = d.max; x.temp = 0; x.color = d.color; return; }
+    x.kind = k;
+    if (k === 'health' && x.color === 'blue') x.color = 'red';
+    if (k === 'pips' && x.max > 30) x.max = 30;
+    if (k !== 'counter' && x.max > 0 && x.cur > x.max) x.cur = x.max;
+    if (k !== 'health') x.temp = 0;
+  });
+  const del = () => { change(hh => { const bb = findBlock(hh, bid); bb.items = bb.items.filter(x => x.id !== tid); }, `Шкала «${tName(t)}» удалена`); closeSheet(); };
+  const maxCap = t.kind === 'pips' ? 30 : 99999;
+  return html`
+    <${Frame} title=${isNew ? 'Новая шкала' : 'Настройка шкалы'} depth=${depth}
+      foot=${html`${!isNew ? html`<button class="btn ghost danger" onClick=${del}><${Icon} n="trash-2" /> Удалить</button>` : null}<button class="btn primary grow" onClick=${() => closeSheet()}>Готово</button>`}>
+      <${Field} label="Название">
+        <input ref=${nameRef} class="inp" value=${t.name} maxLength="40" placeholder=${TRACK_KINDS[t.kind].label} onInput=${e => set('name', e.currentTarget.value)} />
+      <//>
+      <div class="field"><span class="field-l">Вид</span>
+        <div class="kind-grid">
+          ${Object.entries(TRACK_KINDS).map(([k, K]) => html`
+            <button key=${k} class=${'kind' + (t.kind === k ? ' on' : '')} aria-pressed=${t.kind === k ? 'true' : 'false'} onClick=${() => { buzz(); setKind(k); }}>
+              <${KindPreview} k=${k} />
+              <span class="kind-l">${K.label}</span><span class="kind-h">${K.hint}</span>
+            </button>`)}
+        </div>
+      </div>
+      ${t.kind !== 'counter' ? html`
+        <div class="field"><span class="field-l">Максимум</span>
+          <${Stepper} big value=${t.max} onStep=${d => change(hh => { const x = findIn(hh, bid, tid); const was = x.max; x.max = Math.min(maxCap, Math.max(0, x.max + d)); if (x.cur === was || x.cur > x.max) x.cur = x.max; })}>
+            <input class="inp step-in num" inputmode="numeric" value=${t.max} aria-label="Максимум"
+              onInput=${e => { const v = Math.min(maxCap, Math.max(0, parseInt(e.currentTarget.value.replace(/\D/g, '') || '0', 10))); change(hh => { const x = findIn(hh, bid, tid); const was = x.max; x.max = v; if (x.cur === was || x.cur > v) x.cur = v; }); }} />
+          <//>
+        </div>` : null}
+      <div class="field"><span class="field-l">Сейчас</span>
+        <${Stepper} big value=${t.cur} onStep=${d => change(hh => { const x = findIn(hh, bid, tid); x.cur = Math.max(0, x.cur + d); if (x.max > 0 && x.kind !== 'counter') x.cur = Math.min(x.max, x.cur); })}>
+          <input class="inp step-in num" inputmode="numeric" value=${t.cur} aria-label="Сейчас"
+            onInput=${e => { const v = Math.max(0, parseInt(e.currentTarget.value.replace(/\D/g, '') || '0', 10)); change(hh => { const x = findIn(hh, bid, tid); x.cur = x.max > 0 && x.kind !== 'counter' ? Math.min(x.max, v) : v; }); }} />
+        <//>
+      </div>
+      <div class="field"><span class="field-l">Цвет</span>
+        <div class="swatches">
+          ${COLORS.map(c => html`<button key=${c} class=${'sw c-' + c + (t.color === c ? ' on' : '')} aria-label=${'Цвет ' + c} aria-pressed=${t.color === c ? 'true' : 'false'} onClick=${() => { buzz(); set('color', c); }}><i></i></button>`)}
+        </div>
+      </div>
+    <//>`;
+}
+registerSheet('track-edit', TrackEdit);
+
+function KindPreview({ k }) {
+  if (k === 'health') return html`<span class="kp-prev-ic"><span class="mini-bar red"><i style="width:70%"></i></span></span>`;
+  if (k === 'bar') return html`<span class="kp-prev-ic"><span class="mini-bar blue"><i style="width:45%"></i></span></span>`;
+  if (k === 'pips') return html`<span class="kp-prev-ic pips-mini"><i class="on"></i><i class="on"></i><i></i></span>`;
+  return html`<span class="kp-prev-ic num-mini">12</span>`;
+}
+
+// ---------- состояния ----------
+function CondsBody({ b }) {
+  const rm = c => { buzz(); change(hh => { const bb = findBlock(hh, b.id); bb.items = bb.items.filter(x => x.id !== c.id); }, `Снято: ${c.name}`); };
+  return html`
+    <div class="conds">
+      ${b.items.map(c => html`<button key=${c.id} class="cond" onClick=${() => rm(c)} aria-label=${'Снять: ' + c.name}>${c.name}<${Icon} n="x" /></button>`)}
+      <button class="cond add" onClick=${() => { primeKeyboard(); openSheet('cond-add', { bid: b.id }); }}><${Icon} n="plus" /> ${b.items.length ? 'Ещё' : 'Добавить состояние'}</button>
+    </div>`;
+}
+const COND_SUGGEST = ['Отравлен', 'Концентрация', 'Ослеплён', 'Оглушён', 'Испуган', 'Схвачен', 'Опутан', 'Сбит с ног', 'Невидим', 'Очарован', 'Истощение', 'Без сознания', 'Благословлён', 'Ярость'];
+function CondAdd({ bid, depth }) {
+  const [v, setV] = useState('');
+  const ref = useRef(null);
+  useAutoFocus(ref);
+  const h = hero();
+  const b = h && findBlock(h, bid);
+  if (!b) return html`<${Frame} title="Состояние" depth=${depth}><${Empty} title="Блок удалён" /><//>`;
+  const add = name => {
+    name = name.trim();
+    if (!name) return;
+    buzz();
+    change(hh => findBlock(hh, bid).items.push({ id: uid(), name: name.slice(0, 40) }));
+    closeSheet();
+  };
+  const used = new Set(b.items.map(x => x.name.toLowerCase()));
+  const sugg = COND_SUGGEST.filter(s => !used.has(s.toLowerCase()) && (!v || s.toLowerCase().startsWith(v.trim().toLowerCase())));
+  return html`
+    <${Frame} title="Новое состояние" depth=${depth} foot=${html`<button class="btn primary grow" disabled=${!v.trim()} onClick=${() => add(v)}>Добавить</button>`}>
+      <form onSubmit=${e => { e.preventDefault(); add(v); }}>
+        <input ref=${ref} class="inp" value=${v} maxLength="40" placeholder="Например, Отравлен" enterkeyhint="done" onInput=${e => setV(e.currentTarget.value)} />
+      </form>
+      ${sugg.length ? html`<div class="field-l mt">Частые</div><div class="chips">${sugg.map(s => html`<button key=${s} class="chip" onClick=${() => add(s)}>${s}</button>`)}</div>` : null}
+    <//>`;
+}
+registerSheet('cond-add', CondAdd);
+
+// ---------- под рукой ----------
+function pinnedItems(h) {
+  const out = [];
+  h.bag.groups.forEach(g => g.items.forEach(it => { if (it.pin) out.push({ g, it }); }));
+  return out;
+}
+function PinnedBody({ items, edit }) {
+  if (!items.length) return html`<div class="blk-note">Здесь появятся предметы из сумки с отметкой «Под рукой»: зелья, стрелы, свитки.</div>`;
+  return html`
+    <div class="list-card">
+      ${items.map(({ g, it }) => html`
+        <div class="row pinned-row" key=${it.id}>
+          <button class="row-main" onClick=${() => openSheet('item', { gid: g.id, iid: it.id })}>
+            <span class="row-tx">
+              <span class="row-t">${it.name || 'Без названия'}</span>
+              ${it.note ? html`<span class="row-s">${it.note.split('\n')[0]}</span>` : null}
+            </span>
+          </button>
+          ${edit ? null : html`<${Stepper} value=${it.qty} label=${it.name} onStep=${d => change(hh => {
+            const gg = hh.bag.groups.find(x => x.id === g.id); const ii = gg && gg.items.find(x => x.id === it.id);
+            if (ii) ii.qty = Math.max(0, ii.qty + d);
+          })} />`}
+        </div>`)}
+    </div>`;
+}
+
+// ---------- заметка ----------
+function NoteBody({ b }) {
+  return html`
+    <button class=${'note-blk' + (b.text.trim() ? '' : ' ph')} onClick=${() => { primeKeyboard(); openSheet('note-block', { bid: b.id }); }}>
+      ${b.text.trim() || 'Пусто. Коснись, чтобы написать.'}
+    </button>`;
+}
+function NoteBlockSheet({ bid, depth }) {
+  const h = hero();
+  const b = h && findBlock(h, bid);
+  const ref = useRef(null);
+  useAutoFocus(ref, b && !b.text);
+  if (!b) return html`<${Frame} title="Заметка" depth=${depth}><${Empty} title="Блок удалён" /><//>`;
+  return html`
+    <${Frame} title=${b.title || 'Заметка'} depth=${depth} foot=${html`<button class="btn primary grow" onClick=${() => closeSheet()}>Готово</button>`}>
+      <${AutoText} inRef=${ref} value=${b.text} rows="6" cls="area-big" placeholder="Языки, владения, черты характера…"
+        onInput=${v => change(hh => { findBlock(hh, bid).text = v; })} />
+    <//>`;
+}
+registerSheet('note-block', NoteBlockSheet);
+
+// ---------- добавить блок ----------
+function BlockAdd({ depth }) {
+  const add = type => {
+    const b = newBlock(type);
+    change(hh => hh.blocks.push(b));
+    // сразу первая запись нового блока — на один шаг меньше
+    if (type === 'stats') { const s = newStat(); change(hh => findBlock(hh, b.id).items.push(s)); primeKeyboard(); openSheet('stat', { bid: b.id, sid: s.id, isNew: true }); }
+    else if (type === 'tracks') { const t = newTrack('health'); t.name = ''; change(hh => findBlock(hh, b.id).items.push(t)); primeKeyboard(); openSheet('track-edit', { bid: b.id, tid: t.id, isNew: true }); }
+    else if (type === 'conds') { primeKeyboard(); openSheet('cond-add', { bid: b.id }); }
+    else if (type === 'note') { primeKeyboard(); openSheet('note-block', { bid: b.id }); }
+    else { closeSheet(); toast('Отметь предмет в сумке «Под рукой» — он появится в этом блоке'); }
+    setTimeout(() => {
+      const el = document.querySelectorAll('.blk');
+      if (el.length) el[el.length - 1].scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }, 300);
+  };
+  const h = hero();
+  const hasPinned = h && h.blocks.some(b => b.type === 'pinned');
+  return html`
+    <${Frame} title="Добавить блок" depth=${depth}>
+      <div class="type-list">
+        ${Object.entries(BLOCK_TYPES).filter(([k]) => !(k === 'pinned' && hasPinned)).map(([k, T]) => html`
+          <button key=${k} class="type-row" onClick=${() => { buzz(); add(k); }}>
+            <span class="type-ic"><${Icon} n=${T.icon} /></span>
+            <span class="type-tx"><span class="type-t">${T.title}</span><span class="type-h">${T.hint}</span></span>
+            <${Icon} n="plus" cls="type-go" />
+          </button>`)}
+      </div>
+      <p class="hint">Блоков одного вида может быть сколько угодно: например, «Характеристики» и «Бой». Порядок и названия меняются в режиме правки (значок карандаша сверху).</p>
+    <//>`;
+}
+registerSheet('block-add', BlockAdd);
+
+// ---------- профиль ----------
+const INFO_SUGGEST = ['Раса', 'Класс', 'Уровень', 'Предыстория', 'Мировоззрение', 'Опыт', 'Возраст', 'Божество', 'Игрок'];
+function ProfileSheet({ depth }) {
+  const h = hero();
+  const [focusId, setFocusId] = useState(null);
+  const nameRef = useRef(null);
+  useAutoFocus(nameRef, h && !h.name);
+  useEffect(() => {
+    if (!focusId) return;
+    const el = document.querySelector(`[data-fid="${focusId}"]`);
+    if (el) el.focus();
+    setFocusId(null);
+  }, [focusId]);
+  if (!h) return null;
+  const setF = (fid, k, v) => change(hh => { hh.info.find(f => f.id === fid)[k] = v; });
+  const addF = k => {
+    const f = { id: uid(), k, v: '' };
+    change(hh => hh.info.push(f));
+    setFocusId(f.id + (k ? '-v' : '-k'));
+  };
+  const onDrop = (from, to) => change(hh => moveIn(hh.info, from, to));
+  const have = new Set(h.info.map(f => f.k.trim().toLowerCase()));
+  const sugg = INFO_SUGGEST.filter(s => !have.has(s.toLowerCase()));
+  return html`
+    <${Frame} title="Профиль героя" depth=${depth} foot=${html`<button class="btn primary grow" onClick=${() => closeSheet()}>Готово</button>`}>
+      <div class="profile-top">
+        <${Portrait} h=${h} size="xl" onClick=${() => pushPage('portrait')} />
+        <button class="btn ghost" onClick=${() => pushPage('portrait')}><${Icon} n="image" /> ${h.portrait ? 'Сменить портрет' : 'Выбрать портрет'}</button>
+      </div>
+      <${Field} label="Имя">
+        <input ref=${nameRef} class="inp inp-name" value=${h.name} maxLength="120" placeholder="Как зовут героя?" onInput=${e => change(hh => { hh.name = e.currentTarget.value; })} />
+      <//>
+      <div class="field">
+        <span class="field-l">О герое</span>
+        ${h.info.length ? html`
+          <div class="info-list">
+            ${h.info.map(f => html`
+              <div class="info-row" data-dg key=${f.id}>
+                <${Grip} onDrop=${onDrop} />
+                <input class="inp info-k" data-fid=${f.id + '-k'} value=${f.k} maxLength="60" placeholder="Поле" aria-label="Название поля" onInput=${e => setF(f.id, 'k', e.currentTarget.value)} />
+                <input class="inp info-v" data-fid=${f.id + '-v'} value=${f.v} maxLength="200" placeholder="Значение" aria-label=${'Значение: ' + (f.k || 'поле')} onInput=${e => setF(f.id, 'v', e.currentTarget.value)} />
+                <button class="icon-btn danger sm" aria-label="Удалить поле" onClick=${() => change(hh => { hh.info = hh.info.filter(x => x.id !== f.id); }, `Поле «${f.k || 'без названия'}» удалено`)}><${Icon} n="x" /></button>
+              </div>`)}
+          </div>` : html`<div class="blk-note">Раса, класс, уровень, предыстория — любые поля. Они видны под именем.</div>`}
+        <div class="chips">
+          ${sugg.map(s => html`<button key=${s} class="chip" onClick=${() => addF(s)}><${Icon} n="plus" />${s}</button>`)}
+          <button class="chip accent" onClick=${() => addF('')}><${Icon} n="plus" />Своё поле</button>
+        </div>
+      </div>
+    <//>`;
+}
+registerSheet('profile', ProfileSheet);
+
+// ---------- портрет ----------
+function PortraitSheet({ depth }) {
+  const h = hero();
+  const g = h && h.portrait && h.portrait.g ? h.portrait.g.split('-') : null;
+  const [race, setRace] = useState(g && g.length === 3 ? g[0] : 'human');
+  const [sex, setSex] = useState(g && g.length === 3 ? g[1] : 'm');
+  const [busy, setBusy] = useState(false);
+  const fileRef = useRef(null);
+  if (!h) return null;
+  const pick = id => { buzz(); change(hh => { hh.portrait = { g: id }; }); };
+  const onFile = async e => {
+    const f = e.currentTarget.files && e.currentTarget.files[0];
+    e.currentTarget.value = '';
+    if (!f) return;
+    setBusy(true);
+    try {
+      const data = await photoToData(f);
+      change(hh => { hh.portrait = { p: data }; });
+    } catch (err) {
+      toast('Не получилось открыть картинку');
+    }
+    setBusy(false);
+  };
+  const cur = h.portrait && h.portrait.g;
+  return html`
+    <${Frame} title="Портрет" depth=${depth}>
+      <div class="pt-actions">
+        <${Portrait} h=${h} size="l" />
+        <div class="pt-btns">
+          <button class="btn" onClick=${() => fileRef.current && fileRef.current.click()} disabled=${busy}><${Icon} n="camera" /> ${busy ? 'Обработка…' : 'Своё фото'}</button>
+          ${h.portrait ? html`<button class="btn ghost" onClick=${() => change(hh => { hh.portrait = null; })}><${Icon} n="x" /> Убрать</button>` : null}
+        </div>
+        <input ref=${fileRef} type="file" accept="image/*" class="hidden-file" onChange=${onFile} />
+      </div>
+      <div class="field-l mt">Галерея</div>
+      <div class="chips scroll-x" role="radiogroup" aria-label="Раса">
+        ${RACES.map(([k, l]) => html`<button key=${k} class=${'chip' + (race === k ? ' on' : '')} role="radio" aria-checked=${race === k ? 'true' : 'false'} onClick=${() => setRace(k)}>${l}</button>`)}
+      </div>
+      <${Segmented} value=${sex} options=${[['m', 'Мужчина'], ['f', 'Женщина']]} onChange=${setSex} cls="mt-s" />
+      <div class="pt-grid">
+        ${CLASSES.map(([c, l]) => {
+          const id = `${race}-${sex}-${c}`;
+          return html`<button key=${id} class=${'pt-cell' + (cur === id ? ' on' : '')} onClick=${() => pick(id)} aria-pressed=${cur === id ? 'true' : 'false'}>
+            <img src=${'portraits/' + id + '.webp'} alt="" loading="lazy" draggable="false" /><span>${l}</span></button>`;
+        })}
+        <button class=${'pt-cell' + (cur === 'hood' ? ' on' : '')} onClick=${() => pick('hood')}><img src="portraits/hood.webp" alt="" loading="lazy" draggable="false" /><span>Незнакомец</span></button>
+      </div>
+    <//>`;
+}
+registerSheet('portrait', PortraitSheet);
+
+// Фото → квадрат 320 px JPEG (чуть выше центра: там обычно лицо)
+function photoToData(file) {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      try {
+        const side = Math.min(img.naturalWidth, img.naturalHeight);
+        const sx = (img.naturalWidth - side) / 2;
+        const sy = (img.naturalHeight - side) * 0.3;
+        const c = document.createElement('canvas');
+        c.width = c.height = 320;
+        const ctx = c.getContext('2d');
+        ctx.imageSmoothingQuality = 'high';
+        ctx.drawImage(img, sx, sy, side, side, 0, 0, 320, 320);
+        URL.revokeObjectURL(url);
+        resolve(c.toDataURL('image/jpeg', 0.86));
+      } catch (e) { reject(e); }
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('img')); };
+    img.src = url;
+  });
+}
+
+// Шапка «Здоровье» сверху: первая шкала здоровья
+export function firstHealth(h) {
+  for (const b of h.blocks) if (b.type === 'tracks') for (const t of b.items) if (t.kind === 'health') return { b, t };
+  return null;
+}
+export { hasNumber };

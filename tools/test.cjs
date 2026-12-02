@@ -1,0 +1,286 @@
+// Живой тест «Листа героя»: проходит все сценарии как игрок. Печатает OK/FAIL и «ИТОГ: a из b».
+// Запуск: python3 -m http.server 8765 (в корне) и  node tools/test.cjs   (BROWSER=webkit — Safari-движок)
+const pw = require('playwright');
+const fs = require('fs');
+const { execFileSync } = require('child_process');
+const path = require('path');
+const BASE = process.env.BASE || 'http://127.0.0.1:8765/';
+const BROWSER = process.env.BROWSER || 'chromium';
+
+let ok = 0, all = 0;
+const check = (name, cond, extra = '') => { all++; if (cond) ok++; console.log(`${cond ? 'OK  ' : 'FAIL'} ${name}${!cond && extra ? ' — ' + extra : ''}`); };
+
+(async () => {
+  // sw.js собран по текущим файлам
+  try { execFileSync('python3', [path.join(__dirname, 'build.py'), '--check'], { stdio: 'pipe' }); check('sw.js собран по текущим файлам', true); }
+  catch (e) { check('sw.js собран по текущим файлам', false, 'запусти python3 tools/build.py'); }
+
+  const b = await pw[BROWSER].launch();
+  const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: BROWSER !== 'firefox', acceptDownloads: true });
+  const p = await ctx.newPage();
+  const errs = [];
+  p.on('pageerror', e => errs.push(e.message));
+  p.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
+  const wait = (ms = 280) => p.waitForTimeout(ms);
+  const txt = async sel => ((await p.locator(sel).first().textContent()) || '').replace(/\s+/g, ' ').trim();
+  const count = sel => p.locator(sel).count();
+  const tap = async (sel) => { try { await p.locator(sel).first().click({ timeout: 6000 }); } catch (e) { if (process.env.SHOT) await p.screenshot({ path: process.env.SHOT }); throw new Error('не нажалось: ' + sel + ' — ' + String(e.message).split('\n').slice(0, 6).join(' / ')); } await wait(); };
+  const done = async () => { await p.locator('.sheet-f .btn.primary').last().click(); await wait(320); };
+  const keypad = async digits => { for (const d of String(digits)) await p.locator(`.kp:text-is("${d}")`).click(); };
+  const tab = async name => { await p.locator(`.tabbar .tab:has-text("${name}")`).click(); await wait(); };
+  const undo = async () => { await p.locator('.toast-a').click(); await wait(); };
+
+  await p.goto(BASE);
+  await p.waitForSelector('.welcome');
+  check('первый запуск: экран приветствия', await count('.welcome h1') === 1);
+
+  // ---- герой и профиль ----
+  await tap('text=Создать героя');
+  check('новый герой открывает профиль', await txt('.sheet-h h2') === 'Профиль героя');
+  await p.locator('.inp-name').fill('Лира');
+  await tap('.chip:has-text("Раса")');
+  await p.locator('.info-v').first().fill('Эльф');
+  await tap('.chip:has-text("Уровень")');
+  await p.locator('.info-v').nth(1).fill('3');
+  await done();
+  check('имя в шапке', await txt('.hero-name') === 'Лира');
+  check('подпись под именем: «Эльф · Уровень 3»', await txt('.hero-sub') === 'Эльф · Уровень 3', await txt('.hero-sub'));
+  check('пустой лист без предустановок', await count('.blk') === 0 && (await txt('.empty-t')) === 'Лист пока пуст');
+
+  // ---- характеристики ----
+  await tap('.empty .btn.primary');
+  await tap('.type-row:has-text("Характеристики")');
+  check('блок «Характеристики» добавлен и сразу открыта новая плитка', await count('.blk-stats') === 1 && (await txt('.sheet-h h2')) === 'Новая характеристика');
+  await p.locator('.sheet-b .inp').first().fill('Сила');
+  await p.locator('.stepper.big .step-b[aria-label="Больше"]').click();
+  await p.locator('.stepper.big .step-b[aria-label="Больше"]').click();
+  await wait();
+  check('степпер: 10 → 12', await p.locator('.step-in').inputValue() === '12');
+  await tap('.chip:has-text("по D&D")');
+  check('подсказка D&D подставила +1', (await p.locator('.inp-row .inp').inputValue()) === '+1');
+  await done();
+  check('плитка: СИЛА 12 +1', (await txt('.tile')).replace(/\s/g, '') === 'Сила12+1', await txt('.tile'));
+  await tap('.blk-stats .blk-act');
+  await p.keyboard.press('Escape'); await wait(350);
+  check('пустая новая плитка не остаётся', await count('.tile') === 1);
+
+  // ---- шкалы ----
+  await tap('.add-block');
+  await tap('.type-row:has-text("Шкалы")');
+  check('новая шкала: шторка настройки', await txt('.sheet-h h2') === 'Новая шкала');
+  await p.locator('.sheet-b .inp').first().fill('Здоровье');
+  await tap('.kind:has-text("Здоровье")');
+  await p.locator('.step-in').first().fill('20');
+  await done();
+  check('здоровье 20/20', (await txt('.trk-health .trk-num')).startsWith('20/20'), await txt('.trk-health .trk-num'));
+  await tap('.trk-health .btn.dmg'); await keypad(7);
+  check('предпросмотр «20 → 13»', await txt('.kp-prev') === '20 → 13');
+  await tap('.track-sheet .btn.big');
+  check('урон 7: 13/20', (await txt('.trk-health .trk-num')).startsWith('13/20'));
+  await undo();
+  check('«Отменить» вернул 20', (await txt('.trk-health .trk-num')).startsWith('20/20'));
+  await tap('.trk-health .trk-main');
+  await tap('.seg button:has-text("Временные")'); await keypad(4); await tap('.track-sheet .btn.big');
+  check('временные 4', (await txt('.trk-temp')) === '4');
+  await tap('.trk-health .btn.dmg'); await keypad(6); await tap('.track-sheet .btn.big');
+  check('урон сначала снимает временные: 18/20 без щита', (await txt('.trk-health .trk-num')).startsWith('18/20') && await count('.trk-temp') === 0, await txt('.trk-health .trk-num'));
+  await tap('.trk-health .btn.heal'); await keypad(30); await tap('.track-sheet .btn.big');
+  check('лечение не выше максимума', (await txt('.trk-health .trk-num')).startsWith('20/20'));
+  // кружки
+  await tap('.blk-tracks .blk-act[aria-label="Добавить шкалу"]');
+  await p.locator('.sheet-b .inp').first().fill('Ячейки');
+  await tap('.kind:has-text("Кружки")');
+  await done();
+  check('кружки 3 из 3', await count('.trk-pips .pip.on') === 3);
+  await tap('.trk-pips .pip >> nth=2');
+  check('касание последнего кружка тратит его', await count('.trk-pips .pip.on') === 2);
+  await tap('.trk-pips .pip >> nth=2');
+  check('повторное касание возвращает', await count('.trk-pips .pip.on') === 3);
+  await tap('.trk-health .btn.dmg'); await keypad(5); await tap('.track-sheet .btn.big');
+  await tap('.restore');
+  check('«Восстановить всё» вернул здоровье', (await txt('.trk-health .trk-num')).startsWith('20/20'));
+
+  // ---- состояния ----
+  await tap('.add-block');
+  await tap('.type-row:has-text("Состояния")');
+  await p.locator('.sheet-b .inp').fill('Отравлен');
+  await done();
+  check('состояние добавлено', await txt('.cond:not(.add)') === 'Отравлен');
+  await tap('.cond:not(.add)');
+  check('касание снимает состояние', await count('.cond:not(.add)') === 0);
+  await undo();
+  check('«Отменить» вернул состояние', await count('.cond:not(.add)') === 1);
+
+  // ---- навыки ----
+  await tab('Навыки');
+  check('навыков нет: пустой экран', (await txt('.empty-t')) === 'Навыков пока нет');
+  await tap('.empty .btn.primary');
+  await p.locator('.sheet-b .inp').first().fill('Скрытность');
+  for (let i = 0; i < 5; i++) await p.locator('.stepper.big .step-b[aria-label="Больше"]').click();
+  await tap('.seg button:has-text("◆◆")');
+  await done();
+  check('навык в списке со значением 5', (await txt('.row-main')).includes('Скрытность') && (await txt('.row-v')) === '5', await txt('.row-main'));
+  await tap('.add-block');
+  await p.locator('.sheet-b .inp').fill('Магия');
+  await done();
+  check('группа «Магия» появилась', await count('.grp-h:has-text("Магия")') === 1);
+  await tap('.grp:has(.grp-t:text-is("Магия")) .add-row');
+  await p.locator('.sheet-b .inp').first().fill('Огненный шар');
+  await p.locator('.sheet-b textarea').fill('8d6 огнём, радиус 20 фт');
+  await done();
+  await tap('.grp:has(.grp-t:text-is("Магия")) .add-row');
+  await p.locator('.sheet-b .inp').first().fill('Щит');
+  await done();
+  check('в «Магии» 2 навыка', await count('.grp:has(.grp-t:text-is("Магия")) .row-main') === 2);
+  check('поиска нет при коротком списке', await count('.search') === 0);
+  for (const n of ['Атлетика', 'Акробатика', 'История']) { await tap('.grp:first-child .add-row'); await p.locator('.sheet-b .inp').first().fill(n); await done(); }
+  await p.locator('.search .inp').fill('огн'); await wait();
+  check('поиск «огн» находит одно', await count('.row-main') === 1 && (await txt('.row-main')).includes('Огненный шар'));
+  await tap('.search .icon-btn');
+  await tap('.grp-h:has-text("Магия")');
+  check('группа сворачивается', await count('.grp.closed') === 1);
+  await tap('.grp-h:has-text("Магия")');
+  await tap('.row-main:has-text("Скрытность")');
+  await tap('.sheet .chip:has-text("Магия")');
+  await done();
+  check('навык перенесён в другую группу', await count('.grp:has(.grp-t:text-is("Магия")) .row-main') === 3);
+  for (const n of ['Атлетика', 'Акробатика', 'История']) { await tap(`.row-main:has-text("${n}")`); await tap('.sheet-f .btn.danger'); }
+  check('удаление навыков из шторки', await count('.row-main') === 3);
+
+  // ---- сумка ----
+  await tab('Сумка');
+  await tap('.coin.add');
+  await tap('.chip:text-is("ЗМ")');
+  await keypad(50);
+  await tap('.track-sheet .btn.big');
+  check('монеты: ЗМ 50', (await txt('.coin:not(.add)')).replace(/\s/g, '') === 'ЗМ50');
+  await tap('.coin:not(.add)'); await tap('.seg button:has-text("Потратить")'); await keypad(15); await tap('.track-sheet .btn.big');
+  check('потратил 15: ЗМ 35', (await txt('.coin:not(.add)')).replace(/\s/g, '') === 'ЗМ35');
+  await tap('.empty .btn.primary');
+  await p.locator('.sheet-b .inp').first().fill('Зелье лечения');
+  await p.locator('.stepper.big .step-b[aria-label="Больше"]').click();
+  await tap('.tgl:has-text("Под рукой")');
+  await tap('.chip:has-text("Вес")');
+  await p.locator('.info-v').fill('0,5 фнт');
+  await done();
+  check('предмет: ×2 и «Вес: 0,5 фнт»', (await txt('.row-q')) === '×2' && (await txt('.row-s')) === 'Вес: 0,5 фнт');
+  await tab('Герой');
+  check('«Под рукой» на экране героя', await count('.blk-pinned .pinned-row') === 1);
+  await tap('.blk-pinned .step-b[aria-label="Меньше"]');
+  check('степпер «под рукой»: 1', (await txt('.blk-pinned .step-v')) === '1');
+
+  // ---- записи ----
+  await tab('Записи');
+  await tap('.empty .btn.primary');
+  await p.locator('.inp-title').fill('Квест');
+  await p.locator('.sheet-b textarea').fill('Найти пропавший меч');
+  await done();
+  check('запись в списке', (await txt('.note-t')) === 'Квест' && (await txt('.note-x')) === 'Найти пропавший меч');
+  await tap('.add-block.top');
+  await p.keyboard.press('Escape'); await wait(350);
+  check('пустая запись не сохраняется', await count('.note-card') === 1);
+
+  // ---- правка листа ----
+  await tab('Герой');
+  await tap('[aria-label^="Правка листа"]');
+  check('режим правки включён', await count('.topbar.editing') === 1);
+  await tap('.tile-edit .icon-btn.danger');
+  check('плитка удалена в правке', await count('.tile') === 0);
+  await undo();
+  check('«Отменить» вернул плитку', await count('.tile') === 1);
+  const firstBlock = await p.locator('.blk .blk-title-in').first().evaluate(x => x.value || x.placeholder);
+  const g = p.locator('.blk .blk-h .grip').nth(1);
+  const gb = await g.boundingBox();
+  const fb = await p.locator('.blk').first().boundingBox();
+  await p.mouse.move(gb.x + gb.width / 2, gb.y + gb.height / 2);
+  await p.mouse.down();
+  for (let i = 1; i <= 12; i++) await p.mouse.move(gb.x + gb.width / 2, gb.y - (gb.y - fb.y + 20) * i / 12);
+  await p.mouse.up();
+  await wait(350);
+  const titles = await p.locator('.blk .blk-title-in').evaluateAll(xs => xs.map(x => x.value || x.placeholder));
+  check('перетаскивание блока вверх', titles[0] !== firstBlock && titles[1] === firstBlock, titles.join(' | '));
+  await tap('.topbar .btn.primary');
+  check('режим правки выключен', await count('.topbar.editing') === 0);
+
+  // ---- сохранение ----
+  await p.reload(); await p.waitForSelector('.topbar'); await wait(400);
+  check('после перезагрузки: имя', await txt('.hero-name') === 'Лира');
+  check('после перезагрузки: кружки и состояние', await count('.trk-pips .pip.on') === 3 && await count('.cond:not(.add)') === 1);
+
+  // ---- несколько героев ----
+  await tap('[aria-label="Меню"]');
+  await tap('.menu-row:has-text("Новый герой")');
+  await wait(300);
+  await p.locator('.inp-name').fill('Борн');
+  await done();
+  check('второй герой открыт', await txt('.hero-name') === 'Борн');
+  await tap('.tb-hero');
+  check('в списке два героя', await count('.hero-row') === 2);
+  await tap('.hero-pick:has-text("Лира")');
+  check('переключился обратно на Лиру', await txt('.hero-name') === 'Лира');
+
+  // ---- файл героя ----
+  await tap('[aria-label="Меню"]');
+  const [dl] = await Promise.all([p.waitForEvent('download'), p.locator('.menu-row:has-text("Сохранить в файл")').click()]);
+  const file = path.join(require('os').tmpdir(), 'lh-test-hero.json');
+  await dl.saveAs(file);
+  await p.keyboard.press('Escape'); await wait(350);
+  const data = JSON.parse(fs.readFileSync(file, 'utf8'));
+  check('файл героя: формат и имя', data.app === 'hero-sheet' && data.hero && data.hero.name === 'Лира', dl.suggestedFilename());
+  await tap('[aria-label="Меню"]');
+  const [fc] = await Promise.all([p.waitForEvent('filechooser'), p.locator('.menu-row:has-text("Открыть файл героя")').click()]);
+  await fc.setFiles(file);
+  await wait(500);
+  check('загрузка файла: герой-копия открыт', (await txt('.hero-name')) === 'Лира (из файла)', await txt('.hero-name'));
+  check('в копии те же навыки', (await (async () => { await tab('Навыки'); return count('.row-main'); })()) === 3);
+  await tab('Герой');
+  const [fc2] = await Promise.all([p.waitForEvent('filechooser'), (async () => { await tap('[aria-label="Меню"]'); await p.locator('.menu-row:has-text("Открыть файл героя")').click(); })()]);
+  fs.writeFileSync(file, 'не json');
+  await fc2.setFiles(file);
+  await wait(400);
+  check('битый файл: понятная ошибка', (await txt('.toast-t')).includes('не файл героя'));
+  await p.keyboard.press('Escape'); await wait(350);
+
+  // ---- удалить героя ----
+  await tap('.tb-hero');
+  await tap('.hero-row:has-text("из файла") [aria-label^="Действия"]');
+  await tap('.menu-row:has-text("Удалить героя")');
+  await tap('.confirm .btn.danger-fill');
+  await wait(300);
+  await p.keyboard.press('Escape'); await wait(300);
+  check('герой удалён', !(await p.locator('.hero-name').textContent()).includes('из файла'));
+  await undo();
+  await tap('.tb-hero');
+  check('«Вернуть» восстановил героя', await count('.hero-row') === 3);
+  await p.keyboard.press('Escape'); await wait(300);
+
+  // ---- тема и размер ----
+  await tap('[aria-label="Меню"]');
+  await tap('.menu-field .seg button:has-text("Светлая")');
+  check('светлая тема', await p.evaluate(() => document.documentElement.dataset.theme) === 'light');
+  await tap('.menu-field .seg button:has-text("Крупный")');
+  check('крупный текст', await p.evaluate(() => getComputedStyle(document.documentElement).fontSize) === '20px');
+  await tap('.menu-field .seg button:has-text("Обычный")');
+  await tap('.menu-field .seg button:has-text("Тёмная")');
+  await p.keyboard.press('Escape'); await wait(300);
+
+  // ---- кнопка «Назад» телефона закрывает шторку ----
+  await tap('.hero-head');
+  await p.goBack(); await wait(350);
+  check('«Назад» закрывает шторку', await count('.sheet') === 0);
+
+  // ---- без интернета ----
+  if (BROWSER === 'chromium') {
+    await p.evaluate(() => navigator.serviceWorker.ready);
+    await p.reload(); await wait(500);
+    await ctx.setOffline(true);
+    await p.reload(); await p.waitForSelector('.topbar', { timeout: 5000 }).catch(() => {});
+    check('без интернета открывается', await count('.topbar') === 1);
+    await ctx.setOffline(false);
+  }
+
+  check('без ошибок JS', errs.length === 0, errs.slice(0, 3).join(' | '));
+  await b.close();
+  console.log(`ИТОГ: ${ok} из ${all}`);
+  process.exit(ok === all ? 0 : 1);
+})().catch(e => { console.log('FAIL тест упал: ' + e.message.split('\n')[0]); console.log(`ИТОГ: ${ok} из ${all + 1}`); process.exit(1); });

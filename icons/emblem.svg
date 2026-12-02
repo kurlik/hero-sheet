@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f3dc9c"/><stop offset=".55" stop-color="#d6b46a"/><stop offset="1" stop-color="#9c7434"/>
+    </linearGradient>
+    <linearGradient id="s" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fffaf0"/><stop offset="1" stop-color="#e2c27a"/>
+    </linearGradient>
+    <radialGradient id="glow" cx=".5" cy=".5" r=".5">
+      <stop offset="0" stop-color="#4fd1c1" stop-opacity=".55"/><stop offset="1" stop-color="#4fd1c1" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <circle cx="64" cy="60" r="34" fill="url(#glow)"/>
+  <path d="M64 10 106 24v34c0 28-18 48-42 60C40 106 22 86 22 58V24Z" fill="none" stroke="url(#g)" stroke-width="5" stroke-linejoin="round"/>
+  <path d="M64 19.5 98 31v27c0 22.5-14 39.5-34 50.5C44 97.5 30 80.5 30 58V31Z" fill="none" stroke="url(#g)" stroke-width="1.6" stroke-opacity=".55" stroke-linejoin="round"/>
+  <path d="M64 33c2 17.5 6.5 22 24 27-17.5 5-22 9.5-24 27-2-17.5-6.5-22-24-27 17.5-5 22-9.5 24-27Z" fill="url(#s)"/>
+</svg>
