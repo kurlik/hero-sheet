@@ -114,7 +114,7 @@ const OVERFLOW = () => {
     // опции вида: компактно + плотно + свёрнутый блок + цвет героя + две шкалы и отмена сверху
     await p.evaluate(() => {
       const idx = JSON.parse(localStorage.getItem('lh:index'));
-      Object.assign(idx.settings, { compact: true, dense: true, undoBar: true });
+      Object.assign(idx.settings, { compact: true, dense: true, undoBar: true, editOne: true, fullLabels: true });   // 1.7.0: обе новые опции
       localStorage.setItem('lh:index', JSON.stringify(idx));
       const k = Object.keys(localStorage).find(x => x.startsWith('lh:hero:'));
       const h = JSON.parse(localStorage.getItem(k));
@@ -136,6 +136,10 @@ const OVERFLOW = () => {
     });
     await p.reload(); await p.waitForSelector('.topbar'); await p.waitForTimeout(450);
     await snap('hero-options');
+    // 1.7.0 «Правка по одному блоку»: выбран блок с плитками
+    await p.click('[aria-label^="Правка листа"]'); await p.waitForTimeout(250);
+    { const c = await p.locator('.blk-cell:has(.tiles)').first().boundingBox(); await p.mouse.click(c.x + c.width - 5, c.y + 12); }
+    await snap('hero-edit-one'); await p.click('.edit-done'); await p.waitForTimeout(250);
     await p.evaluate(() => { const el = document.querySelector('.wide .pane-hero'); if (el) el.scrollTop = 1e5; else window.scrollTo(0, 1e5); });
     await p.waitForTimeout(400);
     await snap('topbar-two', false);

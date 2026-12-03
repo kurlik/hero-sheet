@@ -391,7 +391,7 @@ html.wide, html.wide body { height: 100%; overflow: hidden; }
 .grp-chev { color: var(--tx-3); transition: transform .2s; width: 1.125rem; height: 1.125rem; }
 .grp.closed .grp-chev { transform: rotate(-90deg); }
 .grp-h.edit { gap: 4px; }
-.grp-in { flex: 1; min-width: 0; font: 700 1.09375rem var(--caps); letter-spacing: .08em; text-transform: uppercase; color: var(--gold); }
+.grp-in { flex: 1; min-width: 0; font: 700 1rem var(--caps); letter-spacing: .02em; text-transform: uppercase; color: var(--gold); }   /* С6 (1.7.0): без разрядки «ПРИЁМЫ РАЗБОЙНИКА» влезает на 360 */
 html.editing .grp { padding: 6px 8px 8px; margin: 0 -8px; border: 1px dashed var(--gold-line); border-radius: 16px; }
 
 /* поиск */
@@ -473,7 +473,7 @@ html.editing .grp { padding: 6px 8px 8px; margin: 0 -8px; border: 1px dashed var
 .seg.seg-wrap { flex-wrap: wrap; }
 .seg.seg-wrap button { flex: 1 1 auto; padding: 0 8px; }
 .lvl-edit .stepper { align-self: flex-start; }
-.gear-q { margin-left: 6px; font-weight: 700; color: var(--gold); }
+.gear-q { margin-left: 6px; font-weight: 700; color: var(--gold); white-space: nowrap; }   /* «×18» не рвётся на «×1 / 8» (Г5, 1.7.0) */
 .gear-q.zero { color: var(--tx-3); }
 .drop-into > .list-card, .drop-into.closed > .grp-h { box-shadow: 0 0 0 2px var(--gold-line); }
 .drop-into.closed > .grp-h { border-radius: 10px; }
@@ -554,7 +554,7 @@ input[type="search"]::-webkit-search-cancel-button, input[type="search"]::-webki
 
 /* степпер */
 .stepper { display: flex; align-items: center; gap: 4px; flex: none; }
-.step-b { width: 40px; height: 40px; display: grid; place-items: center; border-radius: 11px; background: var(--s2); border: 1px solid var(--line); color: var(--tx); transition: transform .1s, background .12s; -webkit-touch-callout: none; }
+.step-b { flex: none; width: 40px; height: 40px; display: grid; place-items: center; border-radius: 11px; background: var(--s2); border: 1px solid var(--line); color: var(--tx); transition: transform .1s, background .12s; -webkit-touch-callout: none; }
 .step-b:active { transform: scale(.92); background: var(--s3); }
 .step-v { min-width: 40px; text-align: center; font-weight: 700; font-size: 1.0625rem; font-variant-numeric: tabular-nums lining-nums; }
 .stepper.big { width: 100%; gap: 8px; }
@@ -767,7 +767,8 @@ html.kb-open .sheet-f { padding-bottom: 10px; }
 .toast-t { flex: 1; min-width: 0; font-size: .9375rem; line-height: 1.35; padding: 6px 0; }
 .toast-a { flex: none; min-height: 40px; padding: 0 12px; border-radius: 10px; color: #e9c77e; font-weight: 700; font-size: .9375rem; }
 .toast-a:active { background: rgba(255, 255, 255, .08); }
-.wide .toast, .no-hero .toast, html.sheet-open .toast { bottom: calc(20px + env(safe-area-inset-bottom)); }
+.wide .toast, .no-hero .toast { bottom: calc(20px + env(safe-area-inset-bottom)); }
+html.sheet-open .toast { bottom: calc(76px + env(safe-area-inset-bottom)); }   /* М5 (1.7.0): над подвалом шторки, «Готово» не закрыт */
 .update-bar { position: fixed; z-index: 30; left: 50%; top: calc(var(--tb-h) + 10px); transform: translateX(-50%); display: inline-flex; align-items: center; gap: 8px; padding: 9px 16px; border-radius: 22px; background: var(--teal); color: var(--on-teal); font-size: .875rem; font-weight: 500; box-shadow: var(--shadow); white-space: nowrap; animation: pop-in .3s ease both; }
 .update-bar .ic { width: 1rem; height: 1rem; }
 .storage-err { position: fixed; z-index: 30; left: 12px; right: 12px; top: calc(var(--tb-h) + 8px); display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border-radius: 14px; background: var(--red); color: #fff; font-size: .875rem; line-height: 1.4; box-shadow: var(--shadow); }
@@ -986,6 +987,17 @@ html.editing .blk-cell.resizing::after { border: 2px solid var(--gold); }
 .tile-edit.row-edit { left: auto; right: 8px; top: 50%; transform: translateY(-50%); gap: 10px; }
 .tile-edit.row-edit .grip, .tile-edit.row-edit .icon-btn { width: 32px; height: 32px; }
 html.editing .trk-pm, html.editing .trk .pips, html.editing .trk .stepper { pointer-events: none; opacity: .4; }
+/* 1.7.0 «Правка по одному блоку» (Настройки → Лист): ручки, крестики и размер только у выбранного блока, крестики стальные */
+html.edit-one.editing .blk-cell:not(.sel) .tile-edit, html.edit-one.editing .blk-cell:not(.sel) .blk-tools, html.edit-one.editing .blk-cell:not(.sel) .blk-rs { display: none; }
+html.edit-one.editing .blk-cell:not(.sel)::after { border-color: var(--line-2); }
+html.edit-one.editing .blk-cell.sel::after { border: 2px solid var(--gold); }
+html.edit-one .tile-edit .icon-btn { color: var(--tx-2); }
+.edit-hint { display: flex; align-items: center; gap: 8px; margin: 0 2px 12px; font-size: .875rem; color: var(--tx-2); line-height: 1.35; }
+.edit-hint .ic { flex: none; width: 1.125rem; height: 1.125rem; color: var(--gold); }
+.sheet-f .foot-q { flex: 1 1 100%; font-size: .9375rem; font-weight: 600; color: var(--tx); }
+.sheet-f:has(.foot-q) { flex-wrap: wrap; }
+.sheet-f:has(.foot-q) .btn { flex: 1; }
+.reset-confirm { margin-top: 12px; }
 
 /* ---------- шкалы: «−» и «+» по краям ---------- */
 .trk.pm .trk-row { gap: 8px; }
@@ -1247,3 +1259,32 @@ html.compact .blk-h, html.compact .blk-tb { min-height: 24px; }
 .tab-color { flex-basis: 100%; padding: 2px 6px 6px 34px; }
 .tab-color .field { margin: 6px 0 0; }
 
+/* ---------- 1.7.0 «Подписи целиком» (Настройки → Лист): обычные буквы, перенос по словам, без «…» ---------- */
+html.full-labels .tile-l { text-transform: none; letter-spacing: 0; font-size: .8125rem; white-space: normal; text-overflow: clip; overflow-wrap: normal; -webkit-hyphens: manual; hyphens: manual; line-height: 1.15; }
+html.full-labels .tile-l.fit { font-size: .71875rem; }
+html.full-labels .tile-l.brk { overflow-wrap: anywhere; -webkit-hyphens: auto; hyphens: auto; }
+html.full-labels .mini-n, html.full-labels .minis.num .mini-n { text-transform: none; letter-spacing: 0; white-space: normal; text-overflow: clip; overflow-wrap: break-word; -webkit-hyphens: auto; hyphens: auto; text-align: center; line-height: 1.15; }
+html.full-labels .srow-n { text-transform: none; letter-spacing: 0; font-size: .8125rem; white-space: normal; text-overflow: clip; overflow-wrap: break-word; line-height: 1.2; }
+html.full-labels .srow { flex-wrap: wrap; row-gap: 2px; }   /* узко: число уходит на строку ниже, слово не рвётся */
+html.full-labels .srow-v { margin-left: auto; }
+html.full-labels .trk-name { white-space: normal; }
+html.full-labels .trk-nm { text-overflow: clip; overflow-wrap: break-word; -webkit-hyphens: auto; hyphens: auto; }
+html.full-labels .trk-label .trk-name { -webkit-line-clamp: 4; }
+html.full-labels .gear-k { text-transform: none; letter-spacing: 0; font-size: .8125rem; white-space: normal; text-overflow: clip; overflow-wrap: break-word; -webkit-hyphens: auto; hyphens: auto; }
+html.full-labels .gear-v, html.full-labels .gt-v { -webkit-hyphens: auto; hyphens: auto; }
+
+/* ---------- 1.7.0 шторки навыка и предмета короче (С7, С13) ---------- */
+.cp-fold { flex-direction: row; align-items: center; gap: 10px; width: 100%; min-height: 48px; padding: 6px 12px; border-radius: 12px; background: var(--s2); border: 1px solid var(--line); text-align: left; }
+.cp-fold .field-l { flex: none; }
+.cp-fold .cp-cur { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: flex-end; gap: 8px; font-size: .9375rem; font-weight: 600; color: var(--tx); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cp-fold .cp-cur i { flex: none; width: 20px; height: 20px; border-radius: 50%; border: 2px dashed var(--line-2); }
+.cp-fold .cp-cur[class*=" c-"] i { border: 0; background: linear-gradient(135deg, var(--c), var(--c2)); }
+.cp-fold > .ic { flex: none; width: 1.125rem; height: 1.125rem; color: var(--tx-3); }
+.cp-fold:active { background: var(--s3); }
+.chips.one-row { margin-top: 2px; }
+/* разделы шторок («Цена», «Заряды», «Итог»…) — заголовком над чертой, а не как подпись поля */
+.sheet-b > .menu-cap, .field.cost-edit > .field-l, .field.uses-edit > .field-l, .field.lvl-edit > .field-l, .field.tags-edit > .field-l {
+  display: block; margin: 8px 0 12px; padding-top: 14px; border-top: 1px solid var(--line); font-size: .8125rem; font-weight: 700; color: var(--gold); white-space: normal;
+}
+.sheet-b > .menu-cap { margin-left: 0; margin-right: 0; }
+.sheet-b > .menu-cap:first-child { margin-top: 0; padding-top: 0; border-top: 0; }

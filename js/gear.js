@@ -177,16 +177,16 @@ function SlotSheet({ bid, sid, depth }) {
       <//>
       ${linked ? html`
         <div class="linked">
-          <${Icon} n="backpack" /><span>Предмет из сумки: имя и описание берутся оттуда.</span>
-          <button class="btn ghost sm" onClick=${() => change(hh => { const x = findSlot(hh, bid, sid); x.value = linked.it.name; x.ref = ''; })}>Отвязать</button>
+          <${Icon} n="backpack" /><span>Взято из сумки: имя и описание оттуда.</span>
+          <button class="btn ghost sm" onClick=${() => change(hh => { const x = findSlot(hh, bid, sid); x.value = linked.it.name; x.ref = ''; })}>Писать вручную</button>
         </div>` : null}
       <div class="sheet-links left">
         ${h.bag.groups.some(g => g.items.length) ? html`<button class="btn ghost" onClick=${() => pushPage('slot-pick', { bid, sid })}><${Icon} n="backpack" /> Из сумки</button>` : null}
         ${linked ? html`<button class="btn ghost" onClick=${() => pushPage('item', { gid: linked.g.id, iid: linked.it.id })}><${Icon} n="chevron-right" /> Открыть предмет</button>` : null}
         ${empty ? null : html`<button class="btn ghost" onClick=${takeOff}><${Icon} n="x" /> Снять</button>`}
       </div>
-      <${Field} label="Коротко справа">
-        <input class="inp" value=${s.sub} maxLength="24" placeholder="Например, КД +2 или 1к8" onInput=${e => set('sub', e.currentTarget.value)} />
+      <${Field} label="Пометка справа">
+        <input class="inp" value=${s.sub} maxLength="24" placeholder="Например, КД 11 или 1к8" onInput=${e => set('sub', e.currentTarget.value)} />
       <//>
       <${Field} label="Заметка">
         <${AutoText} value=${s.note} placeholder="Свойства, заряды, откуда взялось…" onInput=${v => set('note', v)} />

@@ -387,6 +387,8 @@ const check = (name, cond, extra = '') => { all++; if (cond) ok++; console.log(`
   await setW(trCell, 6);
   const layout0 = await colsNow();
   await tap('.reset-layout');
+  check('«Сбросить раскладку» сначала спрашивает (Г10)', await p.locator('.reset-confirm').count() === 1 && (await colsNow()) === layout0);
+  await tap('.reset-confirm .btn.danger-fill');
   check('«Сбросить раскладку»: все блоки во всю ширину', (await p.locator('.blk-cell').evaluateAll(cs => cs.every(c => getComputedStyle(c).gridColumnStart === 'span 12'))));
   await undo();
   check('«Отменить» вернул раскладку', (await colsNow()) === layout0 && layout0.includes('span 6'), layout0);
@@ -977,9 +979,9 @@ const check = (name, cond, extra = '') => { all++; if (cond) ok++; console.log(`
     // вид вкладки: «1», мелко «×N», «−»/«+» везде, закончившиеся скрыть
     await cfg();
     check('вид вкладки открывается из правки', (await qx('.sheet-h h2')) === 'Вид вкладки');
-    await qt('.sheet .toggle-row:has-text("Писать и «1»")');
+    await qt('.sheet .toggle-row:has-text("Показывать «1»")');
     await cfgDone();
-    check('«Писать и 1»: у лука 1', (await qx(row('Длинный лук') + ' .row-qb')) === '1');
+    check('«Показывать 1»: у лука 1', (await qx(row('Длинный лук') + ' .row-qb')) === '1');
     await cfg();
     await qt('.sheet .seg button:has-text("Мелко")');
     await qt('.sheet .seg button:has-text("Скрыть") >> nth=0');
@@ -1094,6 +1096,102 @@ const check = (name, cond, extra = '') => { all++; if (cond) ok++; console.log(`
     });
     check('файл героя: новые поля сохраняются, чужое отбрасывается', nn === '3 tt1 9 99 x+y Урон 5 null true {"bag":{"qty":"small","cap":40}}', nn);
     await c5.close();
+  }
+
+  // ---- 1.7.0: удобная правка — две опции (по умолчанию выкл.), шторки короче, вопросы перед потерей, мелочи ----
+  {
+    const c7 = await b.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: BROWSER !== 'firefox', serviceWorkers: 'block' });
+    await c7.addInitScript(h => {
+      if (localStorage.getItem('lh:index')) return;
+      localStorage.setItem('lh:hero:' + h.id, JSON.stringify(h));
+      localStorage.setItem('lh:index', JSON.stringify({ v: 1, order: [h.id], active: h.id, settings: { theme: 'dark', scale: 1 }, backup: Date.now() }));
+    }, require('./fixture-lists.cjs'));
+    const q = await c7.newPage();
+    q.on('pageerror', e => errs.push(e.message));
+    const qt = async sel => { await q.locator(sel).first().click({ timeout: 6000 }); await q.waitForTimeout(300); };
+    const qn = sel => q.locator(sel).count();
+    const qtab = async n => { await q.locator(`.tabbar .tab:has-text("${n}")`).click(); await q.waitForTimeout(300); };
+    const esc = async () => { for (let i = 0; i < 4 && await qn('.sheet'); i++) { await q.keyboard.press('Escape'); await q.waitForTimeout(280); } };
+    await q.goto(BASE); await q.waitForSelector(".blk-cell"); await q.waitForTimeout(600);
+    // по умолчанию всё как было
+    const st0 = await q.evaluate(() => JSON.parse(localStorage.getItem('lh:index')).settings);
+    check('1.7.0: «Правка по одному блоку» и «Подписи целиком» по умолчанию выключены', !st0.editOne && !st0.fullLabels && !(await q.evaluate(() => document.documentElement.classList.contains('edit-one') || document.documentElement.classList.contains('full-labels'))));
+    await qt('[aria-label^="Правка листа"]');
+    check('1.7.0: без опции крестики у плиток видны сразу во всех блоках', await q.locator('.tile-edit:visible').count() > 6);
+    await qt('.edit-done');
+    // включаем обе в «Настройках»
+    await qt('[aria-label^="Меню"]'); await qt('.menu-row:has-text("Настройки")');
+    await qt('.sheet .toggle-row:has-text("Правка по одному блоку")');
+    await qt('.sheet .toggle-row:has-text("Подписи целиком")');
+    await esc();
+    check('1.7.0: «Подписи целиком»: обычные буквы, без «…»', await q.locator('.tile-l').first().evaluate(e => getComputedStyle(e).textTransform === 'none' && getComputedStyle(e).textOverflow !== 'ellipsis'));
+    await qt('[aria-label^="Правка листа"]');
+    check('1.7.0: по одному блоку — до касания ни ручек, ни крестиков, есть подсказка', await q.locator('.tile-edit:visible').count() === 0 && await q.locator('.blk-tools:visible').count() === 0 && await qn('.edit-hint') === 1);
+    const st = q.locator('.blk-cell:has(.tiles)').first();
+    const bx = await st.boundingBox();
+    await q.mouse.click(bx.x + bx.width - 5, bx.y + 12); await q.waitForTimeout(300);
+    check('1.7.0: касание блока — ручки и крестики только у него', await qn('.blk-cell.sel') === 1 && await q.locator('.blk-cell.sel .tile-edit:visible').count() > 0 && await q.locator('.blk-cell:not(.sel) .tile-edit:visible').count() === 0);
+    check('1.7.0: корзины блока на панели нет, крестики не красные', await qn('.blk-cell.sel .blk-tools .danger') === 0 && await q.locator('.blk-cell.sel .tile-edit .icon-btn').first().evaluate(e => getComputedStyle(e).color !== getComputedStyle(document.documentElement).getPropertyValue('--red').trim()));
+    const nb = await qn('.blk-cell');
+    await qt('.blk-cell.sel [aria-label="Настроить блок"]');
+    await qt('.sheet-f .btn.danger');
+    check('1.7.0: удалить блок — сначала вопрос (Г7)', await qn('.sheet-f .foot-q') === 1 && await qn('.blk-cell') === nb);
+    await qt('.sheet-f .btn:has-text("Оставить")');
+    await esc();
+    await qt('.edit-done');
+    // состояние: клавиатура сама не выскакивает (Г8)
+    const condAdd = q.locator('[aria-label="Добавить состояние"]');
+    if (await condAdd.count()) {
+      await condAdd.first().click(); await q.waitForTimeout(400);
+      check('1.7.0: «Новое состояние» без клавиатуры, чипы на виду (Г8)', await q.evaluate(() => !document.activeElement || document.activeElement.tagName !== 'INPUT'));
+      await esc();
+    }
+    // шкала: набранное не стирается при смене режима (Г11)
+    await q.locator('.trk-main, .mini').first().click(); await q.waitForTimeout(400);
+    if (await qn('.sheet .kp-display')) {
+      await qt('.sheet .keypad .kp[aria-label="7"]');
+      const segs = q.locator('.sheet .seg button');
+      await segs.nth(await segs.count() - 1).click(); await q.waitForTimeout(250);
+      check('1.7.0: «Задать» не стирает набранное (Г11)', (await q.locator('.sheet .kp-num').textContent()).trim() === '7');
+      await esc();
+    }
+    // предмет: заряды только текстом, цвет одной строкой, группа внизу (С7, С8)
+    await qtab('Сумка');
+    await q.locator('.pane .row:not(.grp-trk) .row-main').first().click(); await q.waitForTimeout(450);
+    check('1.7.0: в предмете нет «Заряды кружками», «Заряды» — своё поле', await qn('.sheet .chip:has-text("Заряды кружками")') === 0 && await qn('.sheet .chip:has-text("Заряды")') === 1);
+    check('1.7.0: цвет предмета свёрнут в строку, кружки по касанию', await qn('.sheet .cp-fold') === 1 && await qn('.sheet .sw') === 0);
+    await qt('.sheet .cp-fold');
+    check('1.7.0: строка цвета раскрывает палитру', await qn('.sheet .color-pick .sw') === 13);
+    const order = await q.locator('.sheet .sheet-b > .field .field-l').evaluateAll(es => es.map(e => e.textContent.trim().toLowerCase()));
+    check('1.7.0: «Группа» в самом низу шторки', order[order.length - 1] === 'группа', order.join(','));
+    await esc();
+    // слот снаряжения: понятные подписи (Г15)
+    await qtab('Герой');
+    const slot = q.locator('.gear-list .row-main, .gear-tile').first();
+    if (await slot.count()) {
+      await slot.click(); await q.waitForTimeout(400);
+      check('1.7.0: в слоте «Пометка справа», без «Коротко справа» (Г15)', await qn('.sheet .field-l:text-is("Пометка справа")') === 1 && await qn('.sheet :text("Коротко справа")') === 0);
+      await esc();
+    }
+    // новый герой, закрытый без правок, не остаётся (М4)
+    const heroes0 = await q.evaluate(() => JSON.parse(localStorage.getItem('lh:index')).order.length);
+    const act0 = await q.evaluate(() => JSON.parse(localStorage.getItem('lh:index')).active);
+    await qt('[aria-label^="Меню"]'); await qt('.menu-row:has-text("Новый герой")');
+    await q.waitForTimeout(400);
+    await esc(); await q.waitForTimeout(700);
+    const ix = await q.evaluate(() => JSON.parse(localStorage.getItem('lh:index')));
+    check('1.7.0: «Новый герой» закрыт без правок — героя нет, открыт прежний (М4)', ix.order.length === heroes0 && ix.active === act0, ix.order.length + ' ' + (ix.active === act0));
+    // тост в шторке не ложится на «Готово» (М5)
+    await qt('[aria-label^="Меню"]'); await qt('.menu-row:has-text("Настройки")'); await qt('.sheet .menu-row:has-text("Вкладки")');
+    await q.locator('.sheet input[placeholder^="Например, Заклинания"]').fill('Союзники'); await q.waitForTimeout(150);
+    await qt('.sheet .btn:has-text("Вкладка")');
+    await q.evaluate(() => document.activeElement && document.activeElement.blur()); await q.waitForTimeout(300);
+    if (await qn('.toast')) {
+      const tb = await q.locator('.toast').boundingBox(), fb = await q.locator('.sheet-f').last().boundingBox();
+      check('1.7.0: тост над подвалом шторки (М5)', tb.y + tb.height <= fb.y + 1, `${Math.round(tb.y + tb.height)} > ${Math.round(fb.y)}`);
+    }
+    await esc();
+    await c7.close();
   }
 
   // ---- без интернета ----

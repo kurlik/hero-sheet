@@ -269,7 +269,7 @@ export function App() {
   useEffect(() => {
     document.documentElement.classList.toggle('editing', !!S.ui.edit);
   }, [S.ui.edit]);
-  useEffect(() => { applyLook(st); }, [st.theme, st.scale, st.compact]);
+  useEffect(() => { applyLook(st); }, [st.theme, st.scale, st.compact, st.editOne, st.fullLabels]);
   const tabs = heroTabs(h);
 
   return html`
@@ -292,6 +292,8 @@ export function applyLook(st) {
   root.dataset.theme = theme;
   root.style.fontSize = (Number(st.scale) || 1) * 100 + '%';
   root.classList.toggle('compact', !!st.compact);
+  root.classList.toggle('edit-one', !!st.editOne);
+  root.classList.toggle('full-labels', !!st.fullLabels);
   const meta = document.querySelector('meta[name="theme-color"]');
   if (meta) meta.setAttribute('content', theme === 'light' ? '#f3ede1' : '#0b0f17');
 }

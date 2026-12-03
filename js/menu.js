@@ -1,7 +1,7 @@
 // Меню ☰: герои, файлы, вид, настройки игры, установка и сведения о данных.
 import { html, useState, useRef } from './vendor/preact-htm.js';
 import {
-  S, hero, settings, setSetting, setFree, openSheet, pushPage, closeSheet, backPage, createHero, switchHero, duplicateHero, deleteHero,
+  S, hero, settings, setSetting, setFree, openSheet, pushPage, closeSheet, backPage, createHero, switchHero, duplicateHero, deleteHero, dropHero, whenClosed,
   moveHero, heroFileText, fileName, parseHeroFile, importHeroes, markBackup, toast, buzz, change, undo, redo, undoInfo,
 } from './store.js';
 import { openGlance, newFromTemplate } from './extras.js';
@@ -59,11 +59,19 @@ export function pickHeroFile() {
 }
 
 export function newHeroFlow() {
-  createHero('');
+  const prev = S.index.active;
+  const h = createHero('');
+  const fresh = JSON.stringify({ ...h, updated: 0 });
   S.ui.tab = 'hero';
   S.ui.edit = false;
   primeKeyboard();
   openSheet('profile');
+  // М4 (1.7.0): передумал и закрыл, ничего не вписав, — героя не остаётся, открыт прежний
+  if (prev && S.heroes[prev]) whenClosed(() => {
+    const now = S.heroes[h.id];
+    if (!now || JSON.stringify({ ...now, updated: 0 }) !== fresh) return;
+    dropHero(h.id, prev);
+  });
 }
 
 // ---------- меню ----------
@@ -153,6 +161,8 @@ function SettingsSheet({ depth }) {
         <${Toggle} on=${!!st.free} label="Свободная расстановка" hint="Блок стоит, где поставишь в правке ✎: с пустым местом вокруг, хоть посередине экрана" onChange=${v => setFree(v)} />
         ${st.free ? null : html`<${Toggle} on=${st.dense} label="Плотная укладка блоков" hint="Узкие блоки заполняют пустоты, порядок может сдвинуться" onChange=${v => setSetting('dense', v)} />`}
         <${Toggle} on=${st.compact} label="Компактно" hint="Меньше отступов, больше влезает на экран" onChange=${v => setSetting('compact', v)} />
+        <${Toggle} on=${!!st.editOne} label="Правка по одному блоку" hint="В правке ✎ ручки и крестики только у блока, которого коснулся; удалить блок — с вопросом" onChange=${v => setSetting('editOne', v)} />
+        <${Toggle} on=${!!st.fullLabels} label="Подписи целиком" hint="Названия плиток и шкал обычными буквами, переносом, без «…»" onChange=${v => setSetting('fullLabels', v)} />
       </div>
       <div class="menu-sec">
         <div class="menu-cap">Приложение</div>

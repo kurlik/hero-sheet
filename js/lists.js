@@ -365,7 +365,7 @@ function GroupPicker({ kind, gid, onPick, label = 'Группа' }) {
   if (groups.length < 2) return null;
   return html`
     <div class="field"><span class="field-l">${label}</span>
-      <div class="chips">
+      <div class="chips one-row scroll-x">
         ${groups.map(g => html`<button key=${g.id} class=${'chip' + (g.id === gid ? ' on' : '')} aria-pressed=${g.id === gid ? 'true' : 'false'}
           onClick=${() => g.id !== gid && onPick(g.id)}>${g.name || 'Без названия'}</button>`)}
       </div>
@@ -388,7 +388,7 @@ function useCleanNew(kind, isNew, gid, iid) {
 // ---------- свои поля (параметры): у вещи и у навыка ----------
 const PARAM_SUGGEST = ['Вес', 'Цена', 'Урон', 'Защита', 'Заряды', 'Дальность', 'Свойства'];
 const SKILL_SUGGEST = ['Урон', 'Дистанция', 'Длительность', 'Время', 'Действие', 'Цель'];
-function Params({ get, list, label = 'Параметры', suggest }) {
+function Params({ get, list, label = 'Свои поля', suggest }) {
   const [focusId, setFocusId] = useState(null);
   useEffect(() => {
     if (!focusId) return;
@@ -407,14 +407,14 @@ function Params({ get, list, label = 'Параметры', suggest }) {
           ${list.map(p => html`
             <div class="info-row" data-dg key=${p.id}>
               <${Grip} onDrop=${onDropP} />
-              <input class="inp info-k" data-pid=${p.id + '-k'} value=${p.k} maxLength="40" placeholder="Параметр" aria-label="Название параметра" onInput=${e => setP(p.id, 'k', e.currentTarget.value)} />
+              <input class="inp info-k" data-pid=${p.id + '-k'} value=${p.k} maxLength="40" placeholder="Название" aria-label="Название поля" onInput=${e => setP(p.id, 'k', e.currentTarget.value)} />
               <input class="inp info-v" data-pid=${p.id + '-v'} value=${p.v} maxLength="200" placeholder="Значение" aria-label=${'Значение: ' + (p.k || 'параметр')} onInput=${e => setP(p.id, 'v', e.currentTarget.value)} />
-              <button class="icon-btn danger sm" aria-label="Удалить параметр" onClick=${() => change(hh => { const x = get(hh); x.params = x.params.filter(y => y.id !== p.id); })}><${Icon} n="x" /></button>
+              <button class="icon-btn danger sm" aria-label="Удалить поле" onClick=${() => change(hh => { const x = get(hh); x.params = x.params.filter(y => y.id !== p.id); })}><${Icon} n="x" /></button>
             </div>`)}
         </div>` : null}
-      <div class="chips">
+      <div class="chips one-row scroll-x">
+        <button class="chip accent" onClick=${() => addP('')}><${Icon} n="plus" />Своё поле</button>
         ${suggest.filter(s => !have.has(s.toLowerCase())).map(s => html`<button key=${s} class="chip" onClick=${() => addP(s)}><${Icon} n="plus" />${s}</button>`)}
-        <button class="chip accent" onClick=${() => addP('')}><${Icon} n="plus" />Свой параметр</button>
       </div>
     </div>`;
 }
@@ -492,10 +492,9 @@ function SkillSheet({ kind = 'skills', gid, iid, isNew, depth }) {
             onInput=${e => { plusRef.current = nextPlus(plusRef.current, e.currentTarget.value); set('value', e.currentTarget.value); }} />
         <//>
       </div>
-      <div class="field"><span class="field-l">${m1 || m2 ? 'Отметка' : 'Отметка (например, владение и экспертиза)'}</span>
+      <div class="field"><span class="field-l">Отметка</span>
         <${Segmented} value=${it.mark} options=${[[0, 'Нет'], [1, m1 ? `${o.sym} ${m1}` : o.sym], [2, m2 ? `${o.sym}${o.sym} ${m2}` : o.sym + o.sym]]} onChange=${v => set('mark', v)} />
       </div>
-      <${GroupPicker} kind=${kind} gid=${g0} onPick=${to => { moveToGroup(kind, g0, iid, to); setG(to); }} />
       <${Field} label="Описание">
         <${AutoText} value=${it.note} rows="3" placeholder="Что даёт, когда применять, урон, дистанция…" onInput=${v => set('note', v)} />
       <//>
@@ -508,13 +507,13 @@ function SkillSheet({ kind = 'skills', gid, iid, isNew, depth }) {
           </div>
           ${tracks.length ? html`
             <span class="field-l sub">Из шкалы</span>
-            <div class="chips">
+            <div class="chips one-row scroll-x">
               ${tracks.map(({ t }) => html`<button key=${t.id} class=${'chip' + (it.cost && it.cost.t === t.id ? ' on' : '')} aria-pressed=${it.cost && it.cost.t === t.id ? 'true' : 'false'}
                 onClick=${() => change(hh => { const x = get(hh); x.cost = { n: x.cost ? x.cost.n : 1, t: t.id }; })}>${trackName(t)}</button>`)}
               <button class=${'chip' + (it.cost && !it.cost.t ? ' on' : '')} onClick=${() => change(hh => { const x = get(hh); x.cost = { n: x.cost ? x.cost.n : 1, t: '' }; })}>Без шкалы</button>
             </div>
-            <p class="field-note">Кнопка «⚡ ${it.cost ? it.cost.n : 1}» в строке списывает цену со шкалы. Отменить — в тосте или ↶.</p>`
-          : html`<p class="field-note">Шкал на экране «Герой» пока нет: цена будет просто подписью. Добавь шкалу (Энергия, Мана) — и кнопка в строке начнёт списывать.</p>`}
+            <p class="field-note">Кнопка «⚡ ${it.cost ? it.cost.n : 1}» в строке списывает цену со шкалы.</p>`
+          : html`<p class="field-note">Шкал на «Герое» нет: цена будет просто подписью.</p>`}
         </div>` : null}
       ${onUses ? html`<${UsesEdit} u=${it.uses} set=${fn => change(hh => { const x = get(hh); if (fn === null) x.uses = null; else fn(x.uses); })} label="Заряды (сколько раз можно)" />` : null}
       ${onLvl ? html`
@@ -532,7 +531,6 @@ function SkillSheet({ kind = 'skills', gid, iid, isNew, depth }) {
             <input ref=${tagRef} class="inp" value=${tagIn} maxLength="24" placeholder="Новая метка: Действие, Реакция…" enterkeyhint="done" aria-label="Новая метка" onInput=${e => setTagIn(e.currentTarget.value)} />
             <button class="chip accent" type="submit" disabled=${!tagIn.trim()}><${Icon} n="plus" />Метка</button>
           </form>
-          <p class="field-note">Метки — фильтр над списком: «Все · Действие · Реакция».</p>
         </div>` : null}
       <${More} items=${[
         { k: 'cost', on: onCost, icon: 'zap', label: 'Цена', add: () => { change(hh => { const x = get(hh); if (!x.cost) x.cost = { n: 1, t: defT }; }); show('cost')(); } },
@@ -540,7 +538,8 @@ function SkillSheet({ kind = 'skills', gid, iid, isNew, depth }) {
         { k: 'lvl', on: onLvl, icon: 'lock', label: 'С уровня', add: show('lvl') },
         { k: 'tags', on: onTags, icon: 'tag', label: 'Метки', add: () => { show('tags')(); setTimeout(() => tagRef.current && tagRef.current.focus(), 60); } },
       ]} />
-      <${ColorPick} label="Цвет записи" value=${it.color} none="Как у группы" onChange=${v => set('color', v)} />
+      <${ColorPick} fold label="Цвет записи" value=${it.color} none="Как у группы" onChange=${v => set('color', v)} />
+      <${GroupPicker} kind=${kind} gid=${g0} onPick=${to => { moveToGroup(kind, g0, iid, to); setG(to); }} />
     <//>`;
 }
 registerSheet('skill', SkillSheet);
@@ -566,7 +565,7 @@ function GroupSheet({ kind, gid, isNew, depth }) {
   const h = hero();
   const g = h && findG(h, kind, gid);
   const ref = useRef(null);
-  useAutoFocus(ref);
+  useAutoFocus(ref, !!isNew);   // С5 (1.7.0): клавиатура сама только у новой группы — за порядком и цветом приходят без неё
   useEffect(() => () => {
     if (!isNew) return;
     const hh = hero(); const gg = hh && findG(hh, kind, gid);
@@ -595,11 +594,11 @@ function GroupSheet({ kind, gid, isNew, depth }) {
             <button class=${'chip' + (!g.track ? ' on' : '')} onClick=${() => setG('track', '')}>Нет</button>
             ${tracks.map(({ t }) => html`<button key=${t.id} class=${'chip' + (g.track === t.id ? ' on' : '')} aria-pressed=${g.track === t.id ? 'true' : 'false'} onClick=${() => setG('track', t.id)}>${trackName(t)}</button>`)}
           </div>
-          <p class="field-note">Шкала с экрана «Герой» (Энергия, Мана) первой строкой группы: видно, сколько осталось, и «−»/«+» под рукой.</p>
+          <p class="field-note">Шкала с «Героя» (Энергия, Мана) первой строкой группы.</p>
         </div>` : null}
-      ${kind === 'bag' ? html`<${Toggle} on=${g.nosum} label="Не считать в общий итог" hint=${o.sum.trim() ? `Итог «${o.sum.trim()}» без этой группы: сумка хранения, конь, сундук` : 'Пригодится, когда включишь итог по параметру в виде вкладки'} onChange=${v => setG('nosum', v)} />` : null}
+      ${kind === 'bag' ? html`<${Toggle} on=${g.nosum} label="Не считать в общий итог" hint=${o.sum.trim() ? `Итог «${o.sum.trim()}» без этой группы: сумка хранения, конь, сундук` : 'Пригодится, когда включишь итог по полю в виде вкладки'} onChange=${v => setG('nosum', v)} />` : null}
       <${ColorPick} label="Цвет группы" value=${g.color} onChange=${v => setG('color', v)} hint="Заголовок и карточка группы. У записи может быть свой цвет." />
-      <p class="hint">Переставить или удалить группу можно в режиме правки (карандаш сверху).</p>
+      ${S.ui.edit ? null : html`<p class="hint">Переставить или удалить группу можно в правке ✎ (карандаш сверху).</p>`}
     <//>`;
 }
 registerSheet('group', GroupSheet);
@@ -618,39 +617,39 @@ function ListCfg({ kind, depth }) {
       foot=${html`<button class="btn ghost" onClick=${reset}><${Icon} n="rotate-ccw" /> Как было</button><button class="btn primary grow" onClick=${() => closeSheet()}>Готово</button>`}>
       <div class="menu-cap">Строки</div>
       <div class="field"><span class="field-l">Вторая строка</span>
-        <${Segmented} value=${o.sub} options=${[['auto', bag ? 'Параметры' : 'Поля'], ['note', 'Описание'], ['none', 'Ничего']]} onChange=${v => set('sub', v)} />
-        <p class="field-note">${bag ? 'Параметры — а если их нет, начало описания.' : 'Свои поля — а если их нет, начало описания.'}</p>
+        <${Segmented} value=${o.sub} options=${[['auto', 'Свои поля'], ['note', 'Описание'], ['none', 'Ничего']]} onChange=${v => set('sub', v)} />
+        <p class="field-note">Нет своих полей — покажется начало описания.</p>
       </div>
       <div class="field"><span class="field-l">Касание строки</span>
         <${Segmented} value=${o.tap} options=${[['open', 'Открыть правку'], ['expand', 'Развернуть']]} onChange=${v => set('tap', v)} />
-        <p class="field-note">«Развернуть» показывает описание целиком прямо в списке, правка — кнопкой «Изменить».</p>
+        <p class="field-note">«Развернуть» показывает описание прямо в списке.</p>
       </div>
       <div class="field"><span class="field-l">Порядок показа</span>
-        <${Segmented} cls="seg-wrap" value=${o.sort} options=${[['', 'Свой'], ['name', 'А→Я'], ['value', bag ? 'Больше' : 'Число'], bag ? ['worn', 'Надетое'] : ['mark', 'Отмеченные']]} onChange=${v => set('sort', v)} />
-        <p class="field-note">Только показ: свой порядок хранится, в правке ✎ виден он.</p>
+        <${Segmented} cls="seg-wrap" value=${o.sort} options=${[['', 'Свой'], ['name', 'А→Я'], ['value', bag ? 'Больше' : 'По значению'], bag ? ['worn', 'Надетое'] : ['mark', 'Отмеченные']]} onChange=${v => set('sort', v)} />
+        <p class="field-note">Свой порядок не теряется.</p>
       </div>
       ${bag ? html`
         <div class="menu-cap">Количество</div>
         <div class="field"><span class="field-l">Как писать</span>
           <${Segmented} value=${o.qty} options=${[['big', 'Крупно: 5'], ['small', 'Мелко: ×5']]} onChange=${v => set('qty', v)} />
         </div>
-        <${Toggle} on=${o.one} label="Писать и «1»" hint="Иначе у штучных вещей числа нет" onChange=${v => set('one', v)} />
+        <${Toggle} on=${o.one} label="Показывать «1»" hint="Иначе у штучных вещей числа нет" onChange=${v => set('one', v)} />
         <${Toggle} on=${o.pm} label="«−» и «+» в каждой строке" hint="Стрелы, зелья, факелы — без шторки. У предмета можно своё" onChange=${v => set('pm', v)} />
         <div class="field"><span class="field-l">Закончившиеся (0)</span>
           <${Segmented} value=${o.zero} options=${[['keep', 'На месте'], ['end', 'В конце'], ['hide', 'Скрыть']]} onChange=${v => set('zero', v)} />
         </div>
         <div class="menu-cap">Итог</div>
-        <div class="field"><span class="field-l">Складывать параметр</span>
-          <input class="inp" value=${o.sum} maxLength="30" placeholder="Например, Вес или Слоты" aria-label="Параметр для итога" onInput=${e => set('sum', e.currentTarget.value)} />
+        <div class="field"><span class="field-l">Складывать поле</span>
+          <input class="inp" value=${o.sum} maxLength="30" placeholder="Например, Вес или Слоты" aria-label="Поле для итога" onInput=${e => set('sum', e.currentTarget.value)} />
           <div class="chips">
             <button class=${'chip' + (!o.sum.trim() ? ' on' : '')} onClick=${() => set('sum', '')}>Нет</button>
             ${names.map(n => html`<button key=${n} class=${'chip' + (o.sum.trim().toLowerCase() === n.toLowerCase() ? ' on' : '')} onClick=${() => set('sum', n)}>${n}</button>`)}
           </div>
-          <p class="field-note">Число из параметра × количество. В заголовке группы — её итог, над сумкой — общий.</p>
+          <p class="field-note">Число из поля × количество.</p>
         </div>
         ${o.sum.trim() ? html`
           <div class="field"><span class="field-l">Предел (0 — без предела)</span>
-            <${Stepper} value=${o.cap} onStep=${d => set('cap', Math.max(0, o.cap + d * (o.cap >= 100 ? 10 : 1)))}>
+            <${Stepper} big value=${o.cap} onStep=${d => set('cap', Math.max(0, o.cap + d * (o.cap >= 100 ? 10 : 1)))}>
               <input class="inp step-in num" inputmode="numeric" value=${o.cap} aria-label="Предел" onInput=${e => set('cap', Math.max(0, parseInt(e.currentTarget.value.replace(/\D/g, '') || '0', 10)))} />
             <//>
           </div>` : null}` : html`
@@ -763,9 +762,8 @@ function ItemSheet({ gid, iid, isNew, depth }) {
       <div class="field"><span class="field-l">«−» и «+» в строке</span>
         <${Segmented} value=${it.pm === null ? 'tab' : it.pm ? 'on' : 'off'} options=${[['tab', 'Как во вкладке'], ['on', 'Да'], ['off', 'Нет']]} onChange=${v => set('pm', v === 'tab' ? null : v === 'on')} />
       </div>
-      <${More} items=${[{ k: 'ch', on: !!it.ch, icon: 'refresh-cw', label: 'Заряды кружками', add: () => change(hh => { const x = get(hh); if (!x.ch) x.ch = newUses(); }) }]} />
+      <${ColorPick} fold label="Цвет предмета" value=${it.color} none="Как у группы" onChange=${v => set('color', v)} />
       <${GroupPicker} kind="bag" gid=${g0} onPick=${to => { moveToGroup('bag', g0, iid, to); setG(to); }} />
-      <${ColorPick} label="Цвет предмета" value=${it.color} none="Как у группы" onChange=${v => set('color', v)} />
     <//>`;
 }
 registerSheet('item', ItemSheet);
