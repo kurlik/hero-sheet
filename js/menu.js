@@ -134,7 +134,7 @@ function MenuSheet({ depth }) {
       </div>
       <div class="menu-sec">
         <div class="menu-cap">Лист</div>
-        <${Toggle} on=${st.undoBar} label="Отмена и возврат сверху" hint="Кнопки ↶ ↷ в верхней строке" onChange=${v => setSetting('undoBar', v)} />
+        <${Toggle} on=${st.undoBar} label="Кнопки отмены ↶ ↷" hint="В шапке рядом с ✎ ☰ и в строке, когда она выезжает" onChange=${v => setSetting('undoBar', v)} />
         <${Toggle} on=${st.dense} label="Плотная укладка блоков" hint="Узкие блоки заполняют пустоты, порядок может сдвинуться" onChange=${v => setSetting('dense', v)} />
         <${Toggle} on=${st.compact} label="Компактно" hint="Меньше отступов, больше влезает на экран" onChange=${v => setSetting('compact', v)} />
       </div>
@@ -213,7 +213,7 @@ registerSheet('heroes', HeroesSheet);
 function HeroActions({ id, depth }) {
   const h = S.heroes[id];
   const [sure, setSure] = useState(false);
-  if (!h) return html`<${Frame} title="Герой" depth=${depth}><div class="blk-note">Герой удалён.</div><//>`;
+  if (!h) return html`<${Frame} title="Герой" depth=${depth}><div class="hint-note">Герой удалён.</div><//>`;
   return html`
     <${Frame} title=${h.name || 'Безымянный герой'} sub=${subtitle(h)} depth=${depth}>
       <div class="menu-sec">

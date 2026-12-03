@@ -1,8 +1,8 @@
 // Оболочка: верхняя строка, вкладки, раскладка телефона и планшета, первый запуск.
 import { html, useEffect, useLayoutEffect } from './vendor/preact-htm.js';
-import { S, hero, useStore, openSheet, setTab, emit, buzz, settings, undo, redo, undoInfo } from './store.js';
+import { S, hero, useStore, openSheet, setTab, emit, buzz, settings, undoInfo } from './store.js';
 import { Icon, SheetHost, ToastHost } from './ui.js';
-import { HeroPane, Portrait, topTracks, BarBtns, condLabel } from './hero.js';
+import { HeroPane, Portrait, topTracks, BarBtns, UndoBtns, condLabel } from './hero.js';
 import { SkillsPane, BagPane, NotesPane, ListPane } from './lists.js';
 import { newHeroFlow, pickHeroFile } from './menu.js';
 import { Glance } from './extras.js';
@@ -54,12 +54,12 @@ function watchHead() {
   hio.observe(el);
 }
 
-// Режим тонкой строки: над шапкой её нет. Закреплена (видна всегда) на других вкладках, без шапки
-// и с кнопками отмены сверху; иначе выезжает, только когда имя в шапке ушло за край.
+// Режим тонкой строки: над шапкой её нет. Закреплена (видна всегда) на других вкладках и без шапки;
+// иначе выезжает, только когда имя в шапке ушло за край. Кнопки ↶ ↷ её не закрепляют — они и в шапке (1.2.1).
 export function barMode(h) {
   const heroHere = S.ui.wide || S.ui.tab === 'hero';
   const hasHead = !!headBlock(h);
-  const pinned = !heroHere || !hasHead || !!settings().undoBar;
+  const pinned = !heroHere || !hasHead;
   return { heroHere, hasHead, pinned, show: pinned || !S.ui.headSeen };
 }
 
@@ -92,9 +92,7 @@ function TopBar() {
         <button class="tb-hp tb-cond" onClick=${() => openSheet('cond-add', { bid: conds.id, list: true })} aria-label=${'Состояния: ' + conds.items.map(condLabel).join(', ')}>
           <${Icon} n="tag" /><b class="num">${conds.items.length}</b>
         </button>` : null}
-      ${ui ? html`
-        <button class="icon-btn tb-undo" aria-label=${ui.undo ? 'Отменить: ' + ui.undo : 'Отменять нечего'} disabled=${!ui.undo} onClick=${undo}><${Icon} n="undo-2" /></button>
-        <button class="icon-btn tb-undo" aria-label=${ui.redo ? 'Вернуть: ' + ui.redo : 'Возвращать нечего'} disabled=${!ui.redo} onClick=${redo}><${Icon} n="redo-2" /></button>` : null}
+      ${ui ? html`<${UndoBtns} />` : null}
       <${BarBtns} />
     </header>`;
 }

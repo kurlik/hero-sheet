@@ -1,6 +1,6 @@
 // Экран «Герой»: блоки (шапка, характеристики, шкалы, состояния, снаряжение, заметки) и их шторки.
 import { html, useState, useRef, useEffect, useLayoutEffect, useMemo } from './vendor/preact-htm.js';
-import { S, hero, change, openSheet, pushPage, backPage, closeSheet, buzz, toast, snapshot, offerUndo, settings, whenClosed, toggleEdit, backupStale } from './store.js';
+import { S, hero, change, openSheet, pushPage, backPage, closeSheet, buzz, toast, snapshot, offerUndo, settings, whenClosed, toggleEdit, backupStale, undo, redo, undoInfo } from './store.js';
 import {
   Icon, Frame, Field, AutoText, Segmented, Stepper, HoldBtn, Keypad, Empty, Grip, Toggle, moveIn, registerSheet, primeKeyboard, useAutoFocus,
   remPx, useWidth, tileCols,
@@ -64,6 +64,14 @@ export function HeroPane() {
     </div>`;
 }
 
+// ↶ ↷ (по желанию, ☰ → «Отмена и возврат сверху»): в шапке и в тонкой строке
+export function UndoBtns() {
+  const ui = undoInfo();
+  return html`
+    <button class="icon-btn tb-undo" aria-label=${ui.undo ? 'Отменить: ' + ui.undo : 'Отменять нечего'} disabled=${!ui.undo} onClick=${undo}><${Icon} n="undo-2" /></button>
+    <button class="icon-btn tb-undo" aria-label=${ui.redo ? 'Вернуть: ' + ui.redo : 'Возвращать нечего'} disabled=${!ui.redo} onClick=${redo}><${Icon} n="redo-2" /></button>`;
+}
+
 // ✎ и ☰ (в правке — «Готово» и ☰): в шапке, а когда шапка ушла за край — в тонкой строке сверху (1.2.0)
 // head: в шапке «Готово» — круглая золотая галочка на месте ✎ (шапка не перестраивается при входе в правку)
 export function BarBtns({ head } = {}) {
@@ -87,17 +95,17 @@ function HeadBody({ b }) {
   const lvl = levelField(h);
   const small = view === 'compact';
   const inner = headInner(h);
-  const own = !settings().undoBar;   // с кнопками отмены сверху строка закреплена, ✎ ☰ живут в ней
+  const und = settings().undoBar && !S.ui.edit;   // 1.2.1: ↶ ↷ живут в шапке рядом с ✎ ☰, строка сверху по-прежнему выезжает
   return html`
     <div class="vw" ref=${ref}>
-      <div class=${'hero-head' + (small ? ' compact' : '') + (own ? ' with-act' : '') + (inner ? ' with-conds' : '')}>
+      <div class=${'hero-head with-act' + (small ? ' compact' : '') + (inner ? ' with-conds' : '')}>
         <button class="hh-cover" onClick=${() => openSheet('profile')} aria-label=${'Профиль героя: ' + (h.name || 'без имени')}></button>
         <span class="pt-wrap">
           <${Portrait} h=${h} size=${small ? 'm' : 'l'} />
           ${lvl ? html`<span class="pt-lvl" aria-label=${'Уровень ' + lvl.v.trim()}>${lvl.v.trim()}</span>` : null}
         </span>
         <div class="hh-main">
-          ${own ? html`<div class="hh-act"><${BarBtns} head=${true} /></div>` : null}
+          <div class=${'hh-act' + (und ? ' undo' : '')}><${BarBtns} head=${true} />${und ? html`<${UndoBtns} />` : null}</div>
           <div class=${'hero-name' + (h.name ? '' : ' ph')}>${h.name || 'Безымянный герой'}</div>
           <div class="hero-sub">${subtitle(h) || 'Коснись, чтобы вписать расу, класс, уровень…'}</div>
           ${inner ? html`<${CondChips} b=${inner} head=${true} />` : null}
@@ -184,9 +192,13 @@ function Block({ b, edit }) {
     const measure = () => {
       const rem = remPx();
       const pad = parseFloat(getComputedStyle(el.parentElement).paddingBottom) || rem * PAD_REM;   // «Компактно» — отступ меньше
-      // у своей высоты блок растянут (min-height: 100%) — меряем его без растяжки
-      let ht;
-      if (fixed) { const was = el.style.minHeight; el.style.minHeight = '0px'; ht = el.offsetHeight; el.style.minHeight = was; } else ht = el.offsetHeight;
+      // блок растянут до низа клетки (min-height) — меряем его без растяжки, вместе с полями:
+      // у карточек с заголовком на кромке поле сверху, без него карточка вылезала на соседа снизу (1.2.1)
+      const was = el.style.minHeight;
+      el.style.minHeight = '0px';
+      const cs = getComputedStyle(el);
+      const ht = el.offsetHeight + (parseFloat(cs.marginTop) || 0) + (parseFloat(cs.marginBottom) || 0);
+      el.style.minHeight = was;
       const n = Math.max(1, Math.ceil((ht + pad) / (rem * CSS_ROW) - 0.01));
       setAutoRows(a => (a === n ? a : n));
     };
@@ -990,7 +1002,7 @@ function ProfileSheet({ depth }) {
                 <input class="inp info-v" data-fid=${f.id + '-v'} value=${f.v} maxLength="200" placeholder="Значение" aria-label=${'Значение: ' + (f.k || 'поле')} onInput=${e => setF(f.id, 'v', e.currentTarget.value)} />
                 <button class="icon-btn danger sm" aria-label="Удалить поле" onClick=${() => change(hh => { hh.info = hh.info.filter(x => x.id !== f.id); }, `Поле «${f.k || 'без названия'}» удалено`)}><${Icon} n="x" /></button>
               </div>`)}
-          </div>` : html`<div class="blk-note">Раса, класс, уровень, предыстория — любые поля. Они видны под именем.</div>`}
+          </div>` : html`<div class="hint-note">Раса, класс, уровень, предыстория — любые поля. Они видны под именем.</div>`}
         <div class="chips">
           ${sugg.map(s => html`<button key=${s} class="chip" onClick=${() => addF(s)}><${Icon} n="plus" />${s}</button>`)}
           <button class="chip accent" onClick=${() => addF('')}><${Icon} n="plus" />Своё поле</button>

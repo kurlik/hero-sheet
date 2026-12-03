@@ -608,13 +608,15 @@ const check = (name, cond, extra = '') => { all++; if (cond) ok++; console.log(`
   await tap('.note-card:has-text("Покупки") .nx-box >> nth=0');
   check('галочка ставится прямо в списке', (await p.locator('.note-card:has-text("Покупки") .nx-box').first().getAttribute('aria-checked')) === 'true' && await count('.sheet') === 0);
   await tab('Герой');
-  // кнопки отмены сверху — по желанию
+  // кнопки отмены — по желанию; с 1.2.1 они в шапке, строка сверху из-за них не закрепляется
   await tap('[aria-label="Меню"]');
-  await tap('.toggle-row:has-text("Отмена и возврат сверху")');
+  await tap('.toggle-row:has-text("Кнопки отмены")');
   await p.keyboard.press('Escape'); await wait(350);
-  check('отмена и возврат в верхней строке', await count('.topbar .tb-undo') === 2);
-  await tap('.topbar .tb-undo >> nth=0');
-  check('↶ сверху отменяет последнее (галочку)', (await txt('.toast-t')).startsWith('Отменено'), await txt('.toast-t'));
+  await p.evaluate(() => window.scrollTo(0, 0)); await wait(400);
+  check('↶ ↷ в шапке и в строке сверху', await count('.hero-head .hh-act .tb-undo') === 2 && await count('.topbar .tb-undo') === 2);
+  check('с кнопками отмены строка сверху не закреплена', await count('.topbar.auto:not(.show)') === 1, await p.locator('.topbar').getAttribute('class'));
+  await tap('.hero-head .tb-undo >> nth=0');
+  check('↶ в шапке отменяет последнее (галочку)', (await txt('.toast-t')).startsWith('Отменено'), await txt('.toast-t'));
   const ow = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth);
   check('верхняя строка не вылезает за край', ow <= 0, ow + ' px');
 
@@ -660,6 +662,64 @@ const check = (name, cond, extra = '') => { all++; if (cond) ok++; console.log(`
     await wait(500);
     check('свайп с пустого места короткой вкладки листает', (await txt('.tabbar .tab.on')) !== 'Заклинания', at + ' → ' + await txt('.tabbar .tab.on'));
     await tab('Герой');
+  }
+
+  // ---- 1.2.1: блоки не наезжают друг на друга, зазор под блоком ровный (и под шапкой) ----
+  // «Вид» блока — всё, что видно: карточки, текст, портрет с кольцом. Зазор — от низа вида до верха вида блока ниже.
+  const GAPS = () => {
+    const vis = cell => {
+      let r = null;
+      const add = x => { if (!x.width || !x.height) return; r = r ? { l: Math.min(r.l, x.left), t: Math.min(r.t, x.top), r: Math.max(r.r, x.right), b: Math.max(r.b, x.bottom) } : { l: x.left, t: x.top, r: x.right, b: x.bottom }; };
+      const clear = c => !c || c === 'transparent' || /rgba\(.*,\s*0\)$/.test(c);
+      for (const el of cell.querySelectorAll('*')) {
+        if (el.closest('.blk-tools,.blk-rs,.blk-size,.hh-cover') || el.closest('svg') && el.tagName !== 'svg') continue;
+        const st = getComputedStyle(el);
+        if (st.visibility === 'hidden' || st.display === 'none' || +st.opacity === 0) continue;
+        let rc = el.getBoundingClientRect();
+        if (el.classList.contains('portrait')) rc = new DOMRect(rc.left - 5, rc.top - 5, rc.width + 10, rc.height + 10);   // кольцо 5 px
+        if (el.classList.contains('pt-lvl')) rc = new DOMRect(rc.left - 2.5, rc.top - 2.5, rc.width + 5, rc.height + 5);
+        const bd = ['Top', 'Right', 'Bottom', 'Left'].some(k => parseFloat(st['border' + k + 'Width']) > 0 && !clear(st['border' + k + 'Color']));
+        if (!clear(st.backgroundColor) || bd || el.tagName === 'IMG' || el.tagName === 'svg' || st.backgroundImage !== 'none') add(rc);
+        for (const n of el.childNodes) if (n.nodeType === 3 && n.textContent.trim()) { const rg = document.createRange(); rg.selectNodeContents(n); for (const q of rg.getClientRects()) add(q); }
+      }
+      return r;
+    };
+    const cells = [...document.querySelectorAll('.blocks > .blk-cell')].map(c => ({ id: c.dataset.bid, bare: !!c.querySelector('.blk.bare'), v: vis(c) })).filter(c => c.v);
+    const out = [];
+    for (const B of cells) {
+      let best = null;
+      for (const A of cells) {
+        if (A === B || A.v.t >= B.v.t || Math.min(A.v.r, B.v.r) - Math.max(A.v.l, B.v.l) < 4) continue;
+        if (!best || B.v.t - A.v.b < best.gap) best = { a: A.id, gap: B.v.t - A.v.b };
+      }
+      if (best) out.push({ a: best.a, b: B.id, bare: B.bare, gap: Math.round(best.gap * 10) / 10 });
+    }
+    return out;
+  };
+  const lay = require('./fixture-layout.cjs');
+  for (const [w, dense] of [[360, false], [412, true]]) {
+    const c2 = await b.newContext({ viewport: { width: w, height: 900 }, hasTouch: true, isMobile: BROWSER !== 'firefox', serviceWorkers: 'block' });
+    await c2.addInitScript(([h, dense]) => {
+      if (localStorage.getItem('lh:index')) return;
+      localStorage.setItem('lh:hero:' + h.id, JSON.stringify(h));
+      localStorage.setItem('lh:index', JSON.stringify({ v: 1, order: [h.id], active: h.id, settings: { theme: 'dark', scale: 1, dense }, backup: 0 }));
+    }, [lay, dense]);
+    const q = await c2.newPage();
+    q.on('pageerror', e => errs.push(e.message));
+    await q.goto(BASE); await q.waitForSelector('.blk-cell'); await q.waitForTimeout(600);
+    const gaps = await q.evaluate(GAPS);
+    const show = g => `${g.a}→${g.b} ${g.gap}`;
+    check(`${w} px${dense ? ', плотно' : ''}: блоки не наезжают и не впритык`, gaps.length > 5 && gaps.every(g => g.gap >= 11), gaps.filter(g => g.gap < 11).map(show).join(', ') || gaps.length + ' пар');
+    // под блоком без заголовка зазор как у всех: 14 px и округление сетки (до 2 px); у шапки столько же
+    const odd = gaps.filter(g => g.bare && (g.gap < 12.5 || g.gap > 17.5));
+    check(`${w} px: зазоры между блоками ровные, под шапкой тоже`, odd.length === 0, odd.map(show).join(', '));
+    // своя высота: карточка тянется до низа клетки, пустоты под ней нет
+    const fill = await q.evaluate(() => [...document.querySelectorAll('.blk-cell.fixed')].map(c => {
+      const low = Math.max(...[...c.querySelectorAll('.cond-count, .tile, .srow, .trk, .mini, .note-blk, .blk:not(.bare)')].map(k => k.getBoundingClientRect().bottom));
+      return Math.round(c.getBoundingClientRect().bottom - low);
+    }));
+    check(`${w} px: своя высота — карточки до низа блока`, fill.length >= 3 && fill.every(x => Math.abs(x - 14) <= 1), fill.join(', '));
+    await c2.close();
   }
 
   // ---- без интернета ----
