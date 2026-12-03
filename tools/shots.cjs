@@ -150,6 +150,47 @@ const OVERFLOW = () => {
     await p.click('[aria-label="Меню"]'); await snap('sheet-menu', false); await close();
     if (errs.length) report.push(`${tag} ОШИБКИ JS:\n  ` + errs.join('\n  '));
     await ctx.close();
+    // 1.5.0: навыки и сумка со всем новым — цена, заряды, закрытые, метки, итог, «−»/«+», развёрнутая строка, шторки
+    {
+      const c2 = await b.newContext({ viewport: { width: w, height: phone ? 800 : 900 }, deviceScaleFactor: 1, hasTouch: phone, isMobile: phone, serviceWorkers: 'block' });
+      await c2.addInitScript(([h, theme]) => {
+        if (!localStorage.getItem('lh:index')) {
+          localStorage.setItem('lh:hero:' + h.id, JSON.stringify(h));
+          localStorage.setItem('lh:index', JSON.stringify({ v: 1, order: [h.id], active: h.id, settings: { theme, scale: 1, wake: false, vib: true }, backup: 0 }));
+        }
+      }, [require('./fixture-lists.cjs'), theme]);
+      const p2 = await c2.newPage();
+      const e2 = [];
+      p2.on('pageerror', e => e2.push(e.message));
+      p2.on('console', m => { if (m.type() === 'error') e2.push(m.text()); });
+      await p2.goto(BASE); await p2.waitForSelector('.topbar'); await p2.waitForTimeout(400);
+      const snap2 = async (name, full = phone) => {
+        await p2.waitForTimeout(350);
+        const bad = await p2.evaluate(OVERFLOW);
+        if (bad.length) report.push(`${tag} ${name}:\n  ` + bad.join('\n  '));
+        await p2.screenshot({ path: path.join(out, `${tag}-${name}.png`), fullPage: full });
+      };
+      const tab2 = async t => { if (phone) await p2.click(`.tabbar .tab:has-text("${t}")`); else { const s = p2.locator(`.side-tabs button:has-text("${t}")`); if (await s.count()) await s.first().click(); } await p2.waitForTimeout(250); };
+      const esc = async () => { for (let i = 0; i < 3 && await p2.locator('.sheet').count(); i++) { await p2.keyboard.press('Escape'); await p2.waitForTimeout(300); } };
+      const opts = async (kind, o) => { await p2.evaluate(([kind, o]) => { const k = Object.keys(localStorage).find(x => x.startsWith('lh:hero:')); const h = JSON.parse(localStorage.getItem(k)); h.opts = h.opts || {}; h.opts[kind] = Object.assign(h.opts[kind] || {}, o); localStorage.setItem(k, JSON.stringify(h)); }, [kind, o]); await p2.reload(); await p2.waitForSelector('.topbar'); await p2.waitForTimeout(400); };
+      await tab2('Навыки'); await snap2('lists-skills');
+      await p2.click('.row:has-text("Удар из тени") .row-main'); await snap2('sheet-skill-full', false); await esc();
+      await p2.click('[aria-label^="Правка листа"]'); await snap2('lists-skills-edit');
+      await p2.click('.tab-cfg'); await snap2('sheet-list-cfg-skills', false); await esc();
+      await p2.click('.edit-done'); await p2.waitForTimeout(250);
+      await opts('skills', { tap: 'expand', sym: '★', m1: 'Владение', locked: 'end' });
+      await tab2('Навыки');
+      await p2.click('.row:has-text("Ловкий манёвр") .row-main'); await snap2('lists-skills-expand');
+      await tab2('Сумка'); await snap2('lists-bag');
+      await p2.click('.row:has-text("Жезл") .row-main'); await snap2('sheet-item-charges', false); await esc();
+      await p2.click('.row:has-text("Факел") .row-main'); await p2.click('.sheet .tgl:has-text("Разделить")'); await snap2('sheet-split', false); await esc();
+      await p2.click('[aria-label^="Правка листа"]'); await p2.click('.tab-cfg'); await snap2('sheet-list-cfg-bag', false); await esc();
+      await p2.click('.edit-done'); await p2.waitForTimeout(250);
+      await opts('bag', { pm: true, qty: 'small', one: true, cap: 20 });
+      await tab2('Сумка'); await snap2('lists-bag-pm');
+      if (e2.length) report.push(`${tag} ОШИБКИ JS (1.5.0):\n  ` + e2.join('\n  '));
+      await c2.close();
+    }
   }
   await b.close();
   fs.writeFileSync(path.join(out, 'report.txt'), report.join('\n') || 'всё чисто');

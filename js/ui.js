@@ -315,7 +315,9 @@ function gridLayout(box, items, rects, order) {
   ghost.remove();
   return pos;
 }
-export function dragStart(e, onDrop, grid = false) {
+// cross (1.5.0): строку можно бросить в другую группу — cross([id группы, место]) вместо onDrop.
+// Группа-приёмник помечена data-drop; своя группа — та, где строка лежит.
+export function dragStart(e, onDrop, grid = false, cross = null) {
   if (e.button > 0) return;
   const handle = e.currentTarget;
   const item = handle.closest('[data-dg]');
@@ -336,6 +338,17 @@ export function dragStart(e, onDrop, grid = false) {
   const s0 = getScroll();
   const x0 = e.clientX, y0 = e.clientY;
   let lx = x0, ly = y0, to = from, shown = from, raf = 0, live = true, slots = home;
+  const own = cross ? item.closest('[data-drop]') : null;
+  let into = null;   // чужая группа под пальцем
+  const dropAt = () => {
+    if (!cross) return null;
+    for (const el of document.elementsFromPoint(lx, ly)) {
+      if (item.contains(el)) continue;
+      const d = el.closest('[data-drop]');
+      return d && d !== own ? d : null;
+    }
+    return null;
+  };
   item.classList.add('dragging');
   box.classList.add('drag-on');
   buzz(12);
@@ -344,6 +357,16 @@ export function dragStart(e, onDrop, grid = false) {
     const ds = getScroll() - s0;
     const dy = ly - y0 + ds, dx = lx - x0;
     const r = rects[from];
+    if (cross) {
+      const d = dropAt();
+      if (d !== into) { if (into) into.classList.remove('drop-into'); into = d; if (into) { into.classList.add('drop-into'); buzz(4); } }
+      if (into) {
+        item.style.transform = `translate(${dx}px,${dy}px) scale(1.02)`;
+        to = from;
+        items.forEach((el, i) => { if (i !== from) el.style.transform = ''; });
+        return;
+      }
+    }
     if (!grid) {
       item.style.transform = `translateY(${dy}px) scale(1.02)`;
       const c = r.top + r.height / 2 + dy;
@@ -405,6 +428,20 @@ export function dragStart(e, onDrop, grid = false) {
     handle.removeEventListener('pointerup', end);
     handle.removeEventListener('pointercancel', end);
     const moved = to !== from && ev.type !== 'pointercancel';
+    const target = into && ev.type !== 'pointercancel' ? into : null;
+    if (into) into.classList.remove('drop-into');
+    if (target) {
+      // место в чужой группе: перед первой строкой, чей центр ниже пальца
+      const rows = [...target.querySelectorAll('.list-card > [data-dg]')];
+      let at = rows.length;
+      for (let i = 0; i < rows.length; i++) { const q = rows[i].getBoundingClientRect(); if (ly < q.top + q.height / 2) { at = i; break; } }
+      box.classList.remove('drag-on');
+      items.forEach(el => { el.style.transform = ''; });
+      item.classList.remove('dragging');
+      buzz(10);
+      cross([target.getAttribute('data-drop'), at]);
+      return;
+    }
     // где тащимое сейчас — чтобы мягко довести его до места (соседи уже стоят где надо)
     const was = item.getBoundingClientRect();
     box.classList.remove('drag-on');
@@ -432,6 +469,6 @@ export function moveIn(list, from, to) {
   const [x] = list.splice(from, 1);
   list.splice(to, 0, x);
 }
-export const Grip = ({ onDrop, grid = false, label = 'Перетащить' }) => html`
-  <button class="grip" aria-label=${label} onPointerDown=${e => dragStart(e, onDrop, grid)}
+export const Grip = ({ onDrop, grid = false, label = 'Перетащить', cross = null }) => html`
+  <button class="grip" aria-label=${label} onPointerDown=${e => dragStart(e, onDrop, grid, cross)}
     onClick=${e => e.stopPropagation()} onContextMenu=${e => e.preventDefault()}><${Icon} n="grip-vertical" /></button>`;

@@ -236,7 +236,7 @@ const check = (name, cond, extra = '') => { all++; if (cond) ok++; console.log(`
   await tap('.chip:has-text("Вес")');
   await p.locator('.info-v').fill('0,5 фнт');
   await done();
-  check('предмет: ×2 и «Вес: 0,5 фнт»', (await txt('.row-q')) === '×2' && (await txt('.row-s')) === 'Вес: 0,5 фнт');
+  check('предмет: количество 2 крупно и «Вес: 0,5 фнт»', (await txt('.row-qb')) === '2' && (await txt('.row-s')) === 'Вес: 0,5 фнт', await txt('.row-main'));
   await tap('.grp .add-row');
   await p.locator('.sheet-b .inp').first().fill('Кольчуга');
   await done();
@@ -896,7 +896,7 @@ const check = (name, cond, extra = '') => { all++; if (cond) ok++; console.log(`
     // группа навыков: в правке шестерёнка группы → цвет
     await q.locator('.tabbar .tab:has-text("Навыки")').click(); await q.waitForTimeout(300);
     await qt('[aria-label^="Правка листа"]');
-    await qt('[aria-label="Настроить группу: цвет"]');
+    await qt('[aria-label="Настроить группу"]');
     await qt('.sheet .color-pick .sw[aria-label="Фиолетовый"]');
     await qdone();
     await qt('.edit-done');
@@ -916,6 +916,163 @@ const check = (name, cond, extra = '') => { all++; if (cond) ok++; console.log(`
     });
     check('файл героя: цвета сохраняются, неизвестные отбрасываются', norm === 'pink  sky {"bag":"brown"}', norm);
     await c3.close();
+  }
+
+  // ---- 1.5.0: навыки и сумка — вид вкладки по выбору, количество, «−»/«+», заряды, цена из шкалы, «с уровня», метки, итог ----
+  {
+    const c5 = await b.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: BROWSER !== 'firefox', serviceWorkers: 'block' });
+    await c5.addInitScript(h => {
+      if (localStorage.getItem('lh:index')) return;
+      localStorage.setItem('lh:hero:' + h.id, JSON.stringify(h));
+      localStorage.setItem('lh:index', JSON.stringify({ v: 1, order: [h.id], active: h.id, settings: { theme: 'dark', scale: 1 }, backup: 0 }));
+    }, require('./fixture-lists.cjs'));
+    const q = await c5.newPage();
+    q.on('pageerror', e => errs.push(e.message));
+    const qt = async sel => { await q.locator(sel).first().click({ timeout: 6000 }); await q.waitForTimeout(280); };
+    const qn = sel => q.locator(sel).count();
+    const qx = async sel => ((await q.locator(sel).first().textContent()) || '').replace(/\s+/g, ' ').trim();
+    const qdone = async () => { await q.locator('.sheet-f .btn.primary').last().click(); await q.waitForTimeout(320); };
+    const qtab = async n => { await q.locator(`.tabbar .tab:has-text("${n}")`).click(); await q.waitForTimeout(300); };
+    const row = n => `.row:has(.row-t:text-is("${n}"))`;
+    const cfg = async () => { await qt('[aria-label^="Правка листа"]'); await qt('.tab-cfg'); };
+    const cfgDone = async () => { await qdone(); await qt('.edit-done'); };
+    await q.goto(BASE); await q.waitForSelector('.blk-cell'); await q.waitForTimeout(400);
+
+    // сумка: количество крупно, штучные без числа, итог веса с пределом, группа «не в итоге»
+    await qtab('Сумка');
+    check('сумка: количество крупно (Факел 5), у штучного числа нет', (await qx(row('Факел') + ' .row-qb')) === '5' && await qn(row('Длинный лук') + ' .row-qb') === 0);
+    check('итог «Вес» над сумкой: 27,9 из 30, без «Сумки хранения»', /27,9\s*из 30\s*фнт/.test(await qx('.sum-line')), await qx('.sum-line'));
+    check('у группы свой итог, «Сумка хранения» зачёркнута', (await qx('.grp:has(.grp-t:text-is("Снаряжение")) .grp-sum')) === '16 фнт' && await qn('.grp-sum.off') === 1);
+    // «−»/«+» в строке у стрел (у предмета своё «да»)
+    await qt(row('Стрелы') + ' [aria-label="Меньше: Стрелы"]');
+    check('«−» в строке: стрел 17 без шторки', (await qx(row('Стрелы') + ' .qty-v')) === '17' && await qn('.sheet') === 0);
+    // заряды жезла кружками: касание пятого (горящего) гасит его
+    await qt(row('Жезл волшебных стрел') + ' .upip >> nth=4');
+    check('заряды кружками: 5 → 4', await qn(row('Жезл волшебных стрел') + ' .upip.on') === 4);
+    // слот «Колчан» из сумки показывает количество
+    await qtab('Герой');
+    check('снаряжение: «Колчан — Стрелы ×17»', (await qx('.blk-gear .gear-row:has-text("Колчан") .gear-v')) === 'Стрелы×17', await qx('.blk-gear .gear-row:has-text("Колчан") .gear-v'));
+    await qtab('Сумка');
+    // вид вкладки: «1», мелко «×N», «−»/«+» везде, закончившиеся скрыть
+    await cfg();
+    check('вид вкладки открывается из правки', (await qx('.sheet-h h2')) === 'Вид вкладки');
+    await qt('.sheet .toggle-row:has-text("Писать и «1»")');
+    await cfgDone();
+    check('«Писать и 1»: у лука 1', (await qx(row('Длинный лук') + ' .row-qb')) === '1');
+    await cfg();
+    await qt('.sheet .seg button:has-text("Мелко")');
+    await qt('.sheet .seg button:has-text("Скрыть") >> nth=0');
+    await cfgDone();
+    check('мелко «×5»', (await qx(row('Факел') + ' .row-q')) === '×5');
+    check('закончившиеся скрыты, есть «показать»', await qn(row('Противоядие')) === 0 && await qn('.more-row') === 1);
+    await qt('.more-row');
+    check('«показать» возвращает противоядие', await qn(row('Противоядие')) === 1);
+    await cfg();
+    await qt('.sheet .toggle-row:has-text("«−» и «+» в каждой строке")');
+    await cfgDone();
+    check('«−»/«+» в каждой строке', await qn('.qty-step') >= 6, String(await qn('.qty-step')));
+    await cfg();
+    await qt('.sheet-f .btn:has-text("Как было")');
+    await cfgDone();
+    check('«Как было»: вид по умолчанию, итог пропал', await qn('.qty-step') === 1 && await qn('.sum-line') === 0 && (await qx(row('Факел') + ' .row-qb')) === '5');
+    // разделить стопку: 2 факела в «Снаряжение»
+    await qt(row('Факел') + ' .row-main');
+    await qt('.sheet .tgl:has-text("Разделить")');
+    await qt('.sheet .stepper .step-b[aria-label="Больше"]');
+    await qt('.sheet .chip:has-text("Снаряжение")');
+    await qt('.sheet-f .btn:has-text("Отделить 2")');
+    check('разделить: 3 факела остались, 2 ушли в «Снаряжение»', (await qx('.grp:has(.grp-t:text-is("Расходники")) ' + row('Факел') + ' .row-qb')) === '3' && (await qx('.grp:has(.grp-t:text-is("Снаряжение")) ' + row('Факел') + ' .row-qb')) === '2');
+    // копия
+    await qt(row('Противоядие') + ' .row-main');
+    await qt('.sheet-f .btn:has-text("Копия")');
+    await q.waitForTimeout(300);
+    check('копия: открыта шторка копии, в списке два противоядия', (await qx('.sheet-h h2')) === 'Противоядие' && await qn(row('Противоядие')) === 2);
+    await qdone();
+    // упорядочить группу один раз
+    await qt('[aria-label^="Правка листа"]');
+    await qt('.grp >> nth=1 >> [aria-label="Настроить группу"]');   // «Расходники» — вторая группа
+    await qt('.sheet .chip:has-text("По названию")');
+    await qdone();
+    await qt('.edit-done');
+    const names = await q.locator('.grp:has(.grp-t:text-is("Расходники")) .row-t').allTextContents();
+    check('«Упорядочить по названию»', names.map(s => s.trim()).join(',') === [...names.map(s => s.trim())].sort((a, c) => a.localeCompare(c, 'ru')).join(','), names.join(','));
+
+    // навыки: шкала в группе, цена со шкалы, отмена, «не хватает», закрытые, заряды, метки
+    await qtab('Навыки');
+    check('шкала «Энергия 6/10» первой строкой группы', /Энергия\s*6\s*\/10/.test(await qx('.grp-trk')), await qx('.grp-trk'));
+    await qt('[aria-label="Потратить 2: Энергия"]');
+    check('цена «⚡2»: Энергия 6 → 4 и тост', /4\s*\/10/.test(await qx('.grp-trk')) && (await qx('.toast')).includes('6 → 4'), await qx('.toast'));
+    await qt('.toast-a');
+    check('отмена цены: снова 6', /6\s*\/10/.test(await qx('.grp-trk')));
+    check('закрытый навык: «с 7 ур.», кнопка цены не жмётся', (await qx(row('Исчезновение') + ' .lock-tag')) === 'с 7 ур.' && await q.locator(row('Исчезновение') + ' .cost').isDisabled());
+    await qt('[aria-label="Потратить 4: Энергия"]'); await q.waitForTimeout(950);
+    await qt('[aria-label="Потратить 4: Энергия"]');
+    check('не хватает: спрашивает «Всё равно»', (await qx('.toast')).includes('Не хватает') && /2\s*\/10/.test(await qx('.grp-trk')));
+    await qt('.toast-a');
+    check('«Всё равно»: энергия 0', /^Энергия\s*0/.test(await qx('.grp-trk')), await qx('.grp-trk'));
+    await qt(row('Второе дыхание') + ' .upip >> nth=1');
+    check('заряды навыка: 1 → 2', await qn(row('Второе дыхание') + ' .upip.on') === 2);
+    await qt('.tagf .chip:text-is("Реакция")');
+    check('метка «Реакция»: виден один навык', await qn('.groups .row:not(.grp-trk) .row-main') === 1 && (await qx('.groups .row:not(.grp-trk) .row-t')).startsWith('Вдохновение'));
+    await qt('.tagf .chip:text-is("Все")');
+    // уровень героя поднялся — навык открылся
+    await q.evaluate(() => {});
+    // развернуть строку вместо шторки
+    await cfg();
+    await qt('.sheet .seg button:has-text("Развернуть")');
+    await qt('.sheet .seg button:text-is("★")');
+    await q.locator('.sheet input[aria-label="Подпись одной отметки"]').fill('Владение');
+    await cfgDone();
+    await qt(row('Ловкий манёвр') + ' .row-main');
+    check('«Развернуть»: описание целиком в строке, шторки нет', (await qx(row('Ловкий манёвр') + ' .more-note')) === 'Уходит из-под удара.' && await qn('.sheet') === 0);
+    check('свой знак отметки «★»', (await qx(row('Внимательность') + ' .mark')) === '★');
+    await qt(row('Ловкий манёвр') + ' .row-more .btn:has-text("Изменить")');
+    check('«Изменить» открывает правку', (await qx('.sheet-h h2')) === 'Ловкий манёвр');
+    await qdone();
+    // цена у обычного навыка: «Добавить ещё» → «Цена» (шкала группы или первая не «Здоровье»)
+    await cfg(); await qt('.sheet .seg button:has-text("Открыть правку")'); await cfgDone();
+    await qt(row('Акробатика') + ' .row-main');
+    await qt('.sheet .chip:has-text("Цена")');
+    check('цена: по умолчанию шкала не «Здоровье»', (await qx('.sheet .cost-edit .chip.on')) !== 'Здоровье', await qx('.sheet .cost-edit .chip.on'));
+    await qt('.sheet .cost-edit .chip:text-is("Энергия")');
+    await qt('.sheet .chip:has-text("Метки")');
+    await q.locator('.sheet input[aria-label="Новая метка"]').fill('Ловкость');
+    await q.keyboard.press('Enter'); await q.waitForTimeout(250);
+    await qt('.sheet .chip:has-text("Урон")');
+    await q.locator('.sheet .info-v').first().fill('1d4');
+    await qdone();
+    check('навык со своими полями, ценой и меткой', (await qx(row('Акробатика') + ' .row-s')) === 'Урон: 1d4' && await qn(row('Акробатика') + ' .cost') === 1 && await qn('.tagf .chip:text-is("Ловкость")') === 1);
+    // перенос между группами перетаскиванием (правка ✎)
+    await qt('[aria-label^="Правка листа"]');
+    await q.locator(row('Акробатика')).evaluate(e => e.scrollIntoView({ block: 'start' })); await q.evaluate(() => window.scrollBy(0, -90)); await q.waitForTimeout(300);
+    const gr = await q.locator(row('Акробатика') + ' .grip').boundingBox();
+    const dst = await q.locator('.grp >> nth=2 >> .list-card').boundingBox();   // «Мудрость» — третья группа
+    await q.mouse.move(gr.x + gr.width / 2, gr.y + gr.height / 2); await q.mouse.down();
+    const ty = dst.y + 20;
+    for (let i = 1; i <= 14; i++) await q.mouse.move(gr.x + gr.width / 2, gr.y + gr.height / 2 + (ty - gr.y - gr.height / 2) * i / 14);
+    await q.mouse.up(); await q.waitForTimeout(400);
+    await qt('.edit-done');
+    check('перетаскивание в другую группу: Акробатика в «Мудрости» первой', (await qx('.grp:has(.grp-t:text-is("Мудрость")) .row-t')).startsWith('Акробатика') && await qn('.grp:has(.grp-t:text-is("Ловкость")) .row-main') === 2, (await q.locator('.grp-t').allTextContents()).join('/') + ' :: ' + (await q.locator('.grp >> nth=2 >> .row-t').allTextContents()).join('/'));
+    // журнал: заряды и цена попали
+    await qt('[aria-label="Меню"]'); await qt('.menu-row:has-text("Журнал изменений")');
+    const jr = await qx('.sheet-b');
+    check('журнал: заряды жезла и энергия', jr.includes('Жезл волшебных стрел, заряды') && jr.includes('Энергия'), jr.slice(0, 200));
+    await q.keyboard.press('Escape'); await q.waitForTimeout(300);
+    // лист текстом: цена, заряды, поля
+    await qt('[aria-label="Меню"]'); await qt('.menu-row:has-text("Лист текстом")');
+    const as = await q.locator('.as-text').inputValue();
+    check('лист текстом: «Ловкий манёвр — Урон: 2d6…, цена 2 энергия»', /Ловкий манёвр — Урон: 2d6, Действие: бонусное, цена 2 энергия/.test(as) && /Жезл волшебных стрел — Вес: 1 фнт, заряды 4\/7 \(на рассвете\)/.test(as), as.split('\n').filter(l => /манёвр|Жезл/.test(l)).join(' | '));
+    await q.keyboard.press('Escape'); await q.waitForTimeout(300);
+    // данные: всё переживает файл, чужое отбрасывается
+    const nn = await q.evaluate(async () => {
+      const m = await import('./js/model.js');
+      const h = m.normalizeHero({ v: 2, skills: [{ items: [{ name: 'А', cost: { n: 3, t: 'tt1' }, uses: { cur: 9, max: 2 }, lvl: 150, tags: ['x', 'x', 'y'], params: [{ k: 'Урон', v: '1' }] }] }],
+        bag: { groups: [{ nosum: 1, items: [{ name: 'Б', ch: { cur: 2, max: 5, note: 'n' }, pm: 'yes' }] }] }, opts: { bag: { qty: 'small', zero: 'boom', cap: '40' }, foo: { a: 1 }, notes: { sub: 'none' } } });
+      const s = h.skills[0].items[0], it = h.bag.groups[0].items[0];
+      return [s.cost.n, s.cost.t, s.uses.cur, s.lvl, s.tags.join('+'), s.params[0].k, it.ch.max, String(it.pm), h.bag.groups[0].nosum, JSON.stringify(h.opts)].join(' ');
+    });
+    check('файл героя: новые поля сохраняются, чужое отбрасывается', nn === '3 tt1 9 99 x+y Урон 5 null true {"bag":{"qty":"small","cap":40}}', nn);
+    await c5.close();
   }
 
   // ---- без интернета ----
