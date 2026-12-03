@@ -1064,7 +1064,7 @@ html.wide.kb-open .sheet { max-height: calc(var(--vvh, 100dvh) - 16px); }
 .blk-tb { min-height: 26px; }
 .blk-act { margin: -5px 0; }
 /* карточка с заголовком на кромке: сам блок становится карточкой, заголовок и «+» вырезают кромку под собой */
-.blk-gear:not(.bare), .blk-note:not(.bare) { position: relative; margin-top: 9px; padding: 0; border-radius: var(--r); background: var(--s1); border: 1px solid var(--line); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .025); }
+.blk-gear:not(.bare), .blk-note:not(.bare) { position: relative; margin-top: 12px; padding: 0; border-radius: var(--r); background: var(--s1); border: 1px solid var(--line); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .025); }
 .blk-gear:not(.bare) > .blk-h, .blk-note:not(.bare) > .blk-h { position: relative; height: 26px; min-height: 0; margin: -14px 13px -2px 12px; gap: 6px; }   /* по бокам отступ не меньше скругления: срез под заголовком и «+» не вылезает за угол */
 /* верхняя половина прозрачная (под ней страница с её свечением), нижняя цвета карточки — прячет кромку под заголовком */
 .blk-gear:not(.bare) .blk-t, .blk-note:not(.bare) .blk-t { flex: 0 1 auto; max-width: calc(100% - 40px); padding: 0 8px 0 4px; background: linear-gradient(transparent 13px, var(--s1) 13px); }
