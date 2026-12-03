@@ -241,7 +241,7 @@ function freeDragStart(e, bid, getLay) {
   handle.addEventListener('pointercancel', end);
 }
 
-// ↶ ↷ (по желанию, ☰ → «Отмена и возврат сверху»): в шапке и в тонкой строке
+// ↶ ↷ (по желанию, ☰ → «Настройки» → «Кнопки отмены»): в шапке и в тонкой строке
 export function UndoBtns() {
   const ui = undoInfo();
   return html`

@@ -399,8 +399,9 @@ const check = (name, cond, extra = '') => { all++; if (cond) ok++; console.log(`
   check('после перезагрузки: раскладка сохранилась', (await colsNow()) === layout0, await colsNow());
   check('после перезагрузки: кружки и состояние', await count('.trk-pips .pip.on') === 3 && await count('.cond:not(.add)') === 1);
 
-  // ---- журнал в самом низу меню ----
+  // ---- журнал: ☰ → «Настройки» (1.6.0) ----
   await tap('[aria-label="Меню"]');
+  await tap('.menu-row:has-text("Настройки")');
   await tap('.menu-row:has-text("Журнал изменений")');
   const jr = await p.locator('.jr-row').allTextContents();
   check('журнал: есть записи про здоровье и состояние', jr.some(x => /Здоровье/.test(x) && /→/.test(x)) && jr.some(x => /Наложено|Снято/.test(x)), jr.slice(0, 4).join(' | '));
@@ -456,8 +457,18 @@ const check = (name, cond, extra = '') => { all++; if (cond) ok++; console.log(`
   await closeSheets();
   await tab('Герой');
 
+  // ---- 1.6.0: меню в один экран, переключатели на странице «Настройки» ----
+  await tap('[aria-label="Меню"]');
+  const mfit = await p.evaluate(() => { const b = document.querySelector('.sheet-b'); return [b.scrollHeight, b.clientHeight]; });
+  check('меню ☰ в один экран (390×844)', mfit[0] <= mfit[1] + 1, mfit.join(' / '));
+  check('в меню нет переключателей, есть «Профиль героя» и «Настройки»', await count('.sheet .toggle-row') === 0 && await count('.sheet .menu-field') === 0 && await count('.menu-row:has-text("Профиль героя")') === 1 && await count('.menu-row:has-text("Настройки")') === 1);
+  await tap('.menu-row:has-text("Профиль героя")');
+  check('☰ → «Профиль героя» открывает профиль поверх меню', await txt('.sheet-h h2') === 'Профиль героя' && await count('.sheet-h [aria-label="Назад"]') === 1);
+  await p.keyboard.press('Escape'); await wait(300);
   // ---- тема и размер ----
   await tap('[aria-label="Меню"]');
+  await tap('.menu-row:has-text("Настройки")');
+  check('«Настройки»: тема, размер, во время игры, лист, приложение', await txt('.sheet-h h2') === 'Настройки' && (await p.locator('.sheet .menu-cap').allTextContents()).join('/') === 'Вид/Во время игры/Лист/Приложение', (await p.locator('.sheet .menu-cap').allTextContents()).join('/'));
   await tap('.menu-field .seg button:has-text("Светлая")');
   check('светлая тема', await p.evaluate(() => document.documentElement.dataset.theme) === 'light');
   await tap('.menu-field .seg button:has-text("Крупный")');
@@ -525,6 +536,11 @@ const check = (name, cond, extra = '') => { all++; if (cond) ok++; console.log(`
   await done();
   await editOff();
   check('состояния метками в шапке, в сетке их блока нет', await count('.hero-head .hh-conds .cond:not(.add)') === 1 && await count('.blk-cell .blk-conds') === 0);
+  // 1.6.0 (аудит Г14): метки в шапке 36 px, в компактной шапке имя и подпись в две строки без «…»
+  const chipH = await p.evaluate(() => [...document.querySelectorAll('.hero-head .hh-conds .cond')].map(e => Math.round(e.getBoundingClientRect().height)));
+  check('метки состояний в шапке не ниже 36 px', chipH.length >= 2 && chipH.every(x => x >= 36), chipH.join());
+  const g14 = await p.evaluate(() => { const hh = document.querySelector('.hero-head'); const had = hh.classList.contains('compact'); hh.classList.add('compact'); const n = getComputedStyle(hh.querySelector('.hero-name')), u = getComputedStyle(hh.querySelector('.hero-sub')); const r = [n.whiteSpace, n.textOverflow, u.whiteSpace]; if (!had) hh.classList.remove('compact'); return r; });
+  check('компактная шапка: имя и подпись переносятся, без «…»', g14[0] === 'normal' && g14[1] !== 'ellipsis' && g14[2] === 'normal', g14.join());
   await p.setViewportSize({ width: 390, height: 420 }); await wait(300);
   await p.evaluate(() => window.scrollTo(0, 400)); await wait(500);
   check('шапка ушла — в строке счётчик состояний', await count('.topbar.show .tb-cond') === 1);
@@ -588,6 +604,7 @@ const check = (name, cond, extra = '') => { all++; if (cond) ok++; console.log(`
   check('вставка: 2 плитки добавлены', (await count('.blk-stats .tile')) === tiles0 + 2, tiles0 + ' → ' + await count('.blk-stats .tile'));
   // свои вкладки
   await tap('[aria-label="Меню"]');
+  await tap('.menu-row:has-text("Настройки")');
   await tap('.menu-row:has-text("Вкладки")');
   await p.locator('.sheet-b .inp-row .inp').fill('Заклинания');
   await tap('.sheet-b .inp-row .btn');
@@ -610,6 +627,7 @@ const check = (name, cond, extra = '') => { all++; if (cond) ok++; console.log(`
   await tab('Герой');
   // кнопки отмены — по желанию; с 1.2.1 они в шапке, строка сверху из-за них не закрепляется
   await tap('[aria-label="Меню"]');
+  await tap('.menu-row:has-text("Настройки")');
   await tap('.toggle-row:has-text("Кнопки отмены")');
   await p.keyboard.press('Escape'); await wait(350);
   await p.evaluate(() => window.scrollTo(0, 0)); await wait(400);
@@ -813,12 +831,14 @@ const check = (name, cond, extra = '') => { all++; if (cond) ok++; console.log(`
     // выключить: блоки встают по порядку, как стояли (сверху вниз); места помнятся — включил, всё как было
     const posOn = JSON.stringify(await q.evaluate(POS));
     await qt('[aria-label^="Меню"]');
+    await qt('.menu-row:has-text("Настройки")');
     await qt('.sheet .toggle-row:has-text("Свободная расстановка")');
     await q.keyboard.press('Escape'); await q.waitForTimeout(400);
     const order = await q.evaluate(() => JSON.parse(localStorage.getItem('lh:hero:lay01')).blocks.map(b => b.id).join());
     const want = JSON.parse(posOn).map((p, i) => [p, i]).sort((a, c) => a[0][2] * 16 + a[0][1] - (c[0][2] * 16 + c[0][1]) || a[1] - c[1]).map(a => a[0][0]).join();
     check('свободная выключена: обычная сетка, порядок блоков — как стояли', await q.locator('.blocks.free').count() === 0 && order === want, order + ' / ' + want);
     await qt('[aria-label^="Меню"]');
+    await qt('.menu-row:has-text("Настройки")');
     await qt('.sheet .toggle-row:has-text("Свободная расстановка")');
     await q.keyboard.press('Escape'); await q.waitForTimeout(600);
     const posBack = (await q.evaluate(POS)).slice().sort().map(String).join(' ');
@@ -903,6 +923,7 @@ const check = (name, cond, extra = '') => { all++; if (cond) ok++; console.log(`
     check('цвет группы навыков', await qn('.grp.tn-violet') === 1);
     // вкладка: ☰ → «Вкладки» → значок → цвет
     await qt('[aria-label="Меню"]');
+    await qt('.menu-row:has-text("Настройки")');
     await qt('.menu-row:has-text("Вкладки")');
     await qt('.tab-row:has(.inp[placeholder="Сумка"]) .tab-ic');
     await qt('.tab-color .sw[aria-label="Бронзовый"]');
@@ -1054,7 +1075,7 @@ const check = (name, cond, extra = '') => { all++; if (cond) ok++; console.log(`
     await qt('.edit-done');
     check('перетаскивание в другую группу: Акробатика в «Мудрости» первой', (await qx('.grp:has(.grp-t:text-is("Мудрость")) .row-t')).startsWith('Акробатика') && await qn('.grp:has(.grp-t:text-is("Ловкость")) .row-main') === 2, (await q.locator('.grp-t').allTextContents()).join('/') + ' :: ' + (await q.locator('.grp >> nth=2 >> .row-t').allTextContents()).join('/'));
     // журнал: заряды и цена попали
-    await qt('[aria-label="Меню"]'); await qt('.menu-row:has-text("Журнал изменений")');
+    await qt('[aria-label="Меню"]'); await qt('.menu-row:has-text("Настройки")'); await qt('.menu-row:has-text("Журнал изменений")');
     const jr = await qx('.sheet-b');
     check('журнал: заряды жезла и энергия', jr.includes('Жезл волшебных стрел, заряды') && jr.includes('Энергия'), jr.slice(0, 200));
     await q.keyboard.press('Escape'); await q.waitForTimeout(300);

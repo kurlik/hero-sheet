@@ -99,7 +99,7 @@ const OVERFLOW = () => {
     await p.click('[aria-label="Настроить блок"] >> nth=0'); await snap('sheet-block-cfg', false); await close();
     if (await p.locator('.edit-done').count()) { await p.click('.edit-done'); await p.waitForTimeout(250); }
     await p.click('.cond-count'); await snap('sheet-conds-list', false); await close();
-    await p.click('[aria-label="Меню"]'); await p.click('.menu-row:has-text("Журнал изменений")'); await snap('sheet-journal', false); await close();
+    await p.click('[aria-label="Меню"]'); await p.click('.menu-row:has-text("Настройки")'); await p.click('.menu-row:has-text("Журнал изменений")'); await snap('sheet-journal', false); await close();
     // 1.1: снаряжение, имена, «За столом», вкладки, вставка списком, лист текстом
     const closeAll = async () => { for (let i = 0; i < 3 && await p.locator('.sheet').count(); i++) await close(); };
     await p.click('.blk-gear .row-main >> nth=1'); await snap('sheet-slot', false); await closeAll();
@@ -107,7 +107,7 @@ const OVERFLOW = () => {
     await p.click('.hero-head'); await p.click('.name-gen'); await snap('sheet-names', false); await closeAll();
     await p.click('[aria-label="Меню"]'); await p.click('.menu-row:has-text("За столом")'); await p.waitForTimeout(450); await snap('glance', false);
     await p.goBack(); await p.waitForTimeout(350);
-    await p.click('[aria-label="Меню"]'); await p.click('.menu-row:has-text("Вкладки")'); await snap('sheet-tabs', false); await closeAll();
+    await p.click('[aria-label="Меню"]'); await p.click('.menu-row:has-text("Настройки")'); await p.click('.menu-row:has-text("Вкладки")'); await snap('sheet-tabs', false); await closeAll();
     await p.click('[aria-label="Меню"]'); await p.click('.menu-row:has-text("Вставить списком")');
     await p.fill('.sheet-b textarea', 'Сила 16\nЛовкость: 14\nОчень длинное название характеристики +5'); await snap('sheet-paste', false); await closeAll();
     await p.click('[aria-label="Меню"]'); await p.click('.menu-row:has-text("Лист текстом")'); await snap('sheet-as-text', false); await closeAll();
@@ -147,7 +147,8 @@ const OVERFLOW = () => {
     await p.click('.coin >> nth=0'); await snap('sheet-money', false); await close();
     await tab('Записи'); await snap('notes');
     await p.click('.note-card >> nth=0'); await snap('sheet-note', false); await close();
-    await p.click('[aria-label="Меню"]'); await snap('sheet-menu', false); await close();
+    await p.click('[aria-label="Меню"]'); await snap('sheet-menu', false);
+    await p.click('.menu-row:has-text("Настройки")'); await snap('sheet-settings', false); await closeAll();
     if (errs.length) report.push(`${tag} ОШИБКИ JS:\n  ` + errs.join('\n  '));
     await ctx.close();
     // 1.5.0: навыки и сумка со всем новым — цена, заряды, закрытые, метки, итог, «−»/«+», развёрнутая строка, шторки

@@ -74,21 +74,21 @@ const Row = ({ icon, label, hint, onClick, danger, go }) => html`
     ${go ? html`<${Icon} n="chevron-right" cls="menu-go" />` : null}
   </button>`;
 
-function backupHint() {
+function backupHint(short) {
   const t = S.index.backup;
   if (!t) return 'Копии ещё не было';
   if (Date.now() - t > 14 * 864e5) return 'Давно не было копии: ' + fmtDate(t);
-  return 'Последняя копия: ' + fmtDate(t);
+  return (short ? 'Копия: ' : 'Последняя копия: ') + fmtDate(t);
 }
 
+// 1.6.0 (аудит М1): меню в один экран — отмена, герой, герои и строка «Настройки»; все переключатели — на странице «Настройки»
 function MenuSheet({ depth }) {
   const h = hero();
-  const st = settings();
   const ui = undoInfo();
   const n = S.index.order.length;
   const share = canShareFiles();
   return html`
-    <${Frame} title="Меню" depth=${depth}>
+    <${Frame} title="Меню" depth=${depth} cls="menu-main">
       ${h && (ui.undo || ui.redo) ? html`
         <div class="menu-sec undo-sec">
           <button class="menu-row" disabled=${!ui.undo} onClick=${() => { closeSheet(); setTimeout(undo, 60); }}>
@@ -97,26 +97,40 @@ function MenuSheet({ depth }) {
           </button>
           <button class="menu-row" disabled=${!ui.redo} onClick=${() => { closeSheet(); setTimeout(redo, 60); }}>
             <span class="menu-ic"><${Icon} n="redo-2" /></span>
-            <span class="menu-tx"><span class="menu-l">Вернуть на шаг вперёд</span><span class="menu-h">${ui.redo || 'Нечего возвращать'}</span></span>
+            <span class="menu-tx"><span class="menu-l">Вернуть</span><span class="menu-h">${ui.redo || 'Нечего возвращать'}</span></span>
           </button>
         </div>` : null}
       ${h ? html`
         <div class="menu-sec">
           <div class="menu-cap">Герой «${h.name || 'Без имени'}»</div>
+          <${Row} icon="user-round" label="Профиль героя" hint="Имя, портрет, раса, цвет героя" go onClick=${() => pushPage('profile')} />
           <${Row} icon="scan-eye" label="За столом" hint="Шкалы, состояния и числа крупно" onClick=${() => { closeSheet(); setTimeout(openGlance, 240); }} />
-          <${Row} icon="download" label="Сохранить в файл" hint=${backupHint()} onClick=${() => downloadHeroes([h])} />
-          ${share ? html`<${Row} icon="share-2" label="Отправить файлом" hint="В мессенджер, в «Файлы», на почту" onClick=${() => shareHeroes([h])} />` : null}
-          <${Row} icon="clipboard-copy" label="Лист текстом" hint="Скопировать для чата или мастера" go onClick=${() => pushPage('as-text')} />
-          <${Row} icon="clipboard-paste" label="Вставить списком" hint="Много строк разом: характеристики, навыки, вещи" go onClick=${() => { primeKeyboard(); pushPage('paste'); }} />
-          <${Row} icon="list" label="Вкладки" hint="Порядок, названия, свои списки" go onClick=${() => pushPage('tabs')} />
+          <div class="menu-split">
+            <${Row} icon="download" label="Сохранить в файл" hint=${backupHint(true)} onClick=${() => downloadHeroes([h])} />
+            ${share ? html`<button class="icon-btn menu-share" aria-label="Отправить файлом" title="Отправить файлом" onClick=${() => shareHeroes([h])}><${Icon} n="share-2" /></button>` : null}
+          </div>
+          <${Row} icon="clipboard-copy" label="Лист текстом" hint="Для чата или мастера" go onClick=${() => pushPage('as-text')} />
+          <${Row} icon="clipboard-paste" label="Вставить списком" hint="Много строк разом: навыки, вещи" go onClick=${() => { primeKeyboard(); pushPage('paste'); }} />
         </div>` : null}
       <div class="menu-sec">
         <div class="menu-cap">Герои</div>
         <${Row} icon="users" label="Мои герои" hint=${n + ' ' + plural(n, 'герой', 'героя', 'героев')} go onClick=${() => pushPage('heroes')} />
         <${Row} icon="user-plus" label="Новый герой" hint="Чистый лист" onClick=${() => { closeSheet(); setTimeout(newHeroFlow, 240); }} />
-        <${Row} icon="upload" label="Открыть файл героя" hint="Перенос с другого телефона или из копии" onClick=${pickHeroFile} />
-        ${n > 1 ? html`<${Row} icon="hard-drive" label="Сохранить всех в один файл" onClick=${() => downloadHeroes(S.index.order.map(id => S.heroes[id]))} />` : null}
+        <${Row} icon="upload" label="Открыть файл героя" hint="С другого телефона или из копии" onClick=${pickHeroFile} />
       </div>
+      <div class="menu-sec">
+        <${Row} icon="settings" label="Настройки" hint="Тема, экран, раскладка, журнал" go onClick=${() => pushPage('settings')} />
+      </div>
+    <//>`;
+}
+registerSheet('menu', MenuSheet);
+
+// ---------- настройки (1.6.0): всё, что раньше лежало в меню ниже края, одной страницей ----------
+function SettingsSheet({ depth }) {
+  const h = hero();
+  const st = settings();
+  return html`
+    <${Frame} title="Настройки" depth=${depth}>
       <div class="menu-sec">
         <div class="menu-cap">Вид</div>
         <div class="menu-field"><span>Тема</span>
@@ -127,13 +141,14 @@ function MenuSheet({ depth }) {
         </div>
       </div>
       <div class="menu-sec">
-        <div class="menu-cap">За столом</div>
+        <div class="menu-cap">Во время игры</div>
         <${Toggle} on=${st.wake} label="Не гасить экран" hint=${'wakeLock' in navigator ? 'Пока приложение открыто' : 'Этот браузер не умеет держать экран'} onChange=${v => setSetting('wake', v)} />
         <${Toggle} on=${st.vib} label="Вибрация" hint="Лёгкий отклик на касания (Android)" onChange=${v => setSetting('vib', v)} />
         <${Toggle} on=${st.kpPlus} label="«+» на цифровой панели" hint="Сложить несколько чисел: 7 + 5 урона" onChange=${v => setSetting('kpPlus', v)} />
       </div>
       <div class="menu-sec">
         <div class="menu-cap">Лист</div>
+        ${h ? html`<${Row} icon="list" label="Вкладки" hint="Порядок, названия, свои списки" go onClick=${() => pushPage('tabs')} />` : null}
         <${Toggle} on=${st.undoBar} label="Кнопки отмены ↶ ↷" hint="В шапке рядом с ✎ ☰ и в строке, когда она выезжает" onChange=${v => setSetting('undoBar', v)} />
         <${Toggle} on=${!!st.free} label="Свободная расстановка" hint="Блок стоит, где поставишь в правке ✎: с пустым местом вокруг, хоть посередине экрана" onChange=${v => setFree(v)} />
         ${st.free ? null : html`<${Toggle} on=${st.dense} label="Плотная укладка блоков" hint="Узкие блоки заполняют пустоты, порядок может сдвинуться" onChange=${v => setSetting('dense', v)} />`}
@@ -147,9 +162,9 @@ function MenuSheet({ depth }) {
       </div>
     <//>`;
 }
-registerSheet('menu', MenuSheet);
+registerSheet('settings', SettingsSheet);
 
-// ---------- журнал: в самом низу меню, чтобы не мешал за столом ----------
+// ---------- журнал: в «Настройках», чтобы не мешал за столом ----------
 const hm = t => new Date(t).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
 function dayLabel(t) {
   const d = new Date(t), now = new Date(), y = new Date(now);
@@ -207,6 +222,7 @@ function HeroesSheet({ depth }) {
             </div>`;
         })}
       </div>
+      ${ids.length > 1 ? html`<div class="menu-sec heroes-all"><${Row} icon="hard-drive" label="Сохранить всех в один файл" hint=${ids.length + ' ' + plural(ids.length, 'герой', 'героя', 'героев')} onClick=${() => downloadHeroes(ids.map(id => S.heroes[id]))} /></div>` : null}
     <//>`;
 }
 registerSheet('heroes', HeroesSheet);
