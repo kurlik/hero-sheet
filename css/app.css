@@ -197,10 +197,12 @@ html.wide, html.wide body { height: 100%; overflow: hidden; }
 /* Сетка блоков: 12 колонок, ряд 0,5rem; ширину и высоту ячейки задаёт JS (grid-column/grid-row: span) */
 .blocks { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); grid-auto-rows: .5rem; margin: 0 -6px; }
 .blk-cell { --pad-b: 1.25rem; position: relative; min-width: 0; padding: 0 6px var(--pad-b); container-type: inline-size; }
-.blk-cell.fixed > .blk { height: 100%; display: flex; flex-direction: column; min-height: 0; }
+/* своя высота — «не ниже»: блок тянется до неё, но растёт, если содержимому мало места; внутри ничего не листается */
+.blk-cell.fixed > .blk { min-height: 100%; display: flex; flex-direction: column; }
 .blk-cell.fixed .blk-h { flex: none; }
-.blk-cell.fixed .blk-b { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
-.blk-b.ovf:not(.end) { -webkit-mask-image: linear-gradient(#000 calc(100% - 28px), transparent); mask-image: linear-gradient(#000 calc(100% - 28px), transparent); }
+.blk-cell.fixed .blk-b { flex: 1; display: flex; flex-direction: column; }
+.blk-cell.fixed .blk-b > * { flex: none; }
+.blk-cell.fixed .blk-b > .note-blk { flex: 1; }
 .blk-rs {
   position: absolute; right: 0; bottom: max(2px, calc(var(--pad-b) - 14px)); z-index: 3; width: 34px; height: 34px; border-radius: 50%;
   display: grid; place-items: center; color: var(--gold); background: var(--s2); border: 1px solid var(--gold-line);
@@ -976,3 +978,14 @@ html.kb-open .sheet { max-height: calc(var(--vvh, 100dvh) - 8px - env(safe-area-
 html.kb-open .toast { bottom: calc(var(--kb, 0px) + 12px); }
 html.wide.kb-open .sheet-wrap { align-items: flex-start; padding-top: calc(var(--vvt, 0px) + 8px); }
 html.wide.kb-open .sheet { max-height: calc(var(--vvh, 100dvh) - 16px); }
+
+/* ---------- 1.1.1: переносы по слогам вместо разрыва слова в любом месте ---------- */
+.hero-sub, .row-t, .note-t, .note-x, .note-blk, .tile-v.small, .jr-x, .gt-v, .blk-note { -webkit-hyphens: auto; hyphens: auto; }
+@container (max-width: 9.5rem) { .note-blk { padding: 10px 10px; font-size: .875rem; } }
+/* ¼ ширины: строки характеристик и счётчик состояний теснее, текст состояний под числом */
+@container (max-width: 6.5rem) {
+  .srow { padding: 8px 6px; gap: 2px; }
+  .srow-n { letter-spacing: 0; }
+  .cond-count { flex-direction: column; align-items: flex-start; gap: 4px; padding: 8px 10px; }
+  .cond-count span { -webkit-line-clamp: 3; -webkit-hyphens: auto; hyphens: auto; overflow-wrap: anywhere; }
+}

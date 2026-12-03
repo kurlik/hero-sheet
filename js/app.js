@@ -95,7 +95,9 @@ const SW = { on: false, sx: 0, sy: 0, dx: 0, t0: 0, axis: '', el: null };
 let swipeIn = 0, swallowUntil = 0;
 function swipeOk(tg) {
   if (S.ui.wide || S.ui.edit || S.ui.sheet || !hero()) return false;
-  if (!tg || !tg.closest || !tg.closest('.panes.one')) return false;
+  if (!tg || !tg.closest) return false;
+  // пустое место под коротким списком — тоже экран (касание приходит в body)
+  if (!tg.closest('.panes.one') && tg !== document.body && tg !== document.documentElement) return false;
   if (tg.closest('input, textarea, select, [contenteditable="true"], .no-swipe, .stepper, .grip, .blk-rs')) return false;
   if (window.getSelection && String(window.getSelection())) return false;
   for (let q = tg; q && !q.classList.contains('panes'); q = q.parentElement) {

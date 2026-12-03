@@ -32,7 +32,7 @@ export const BLOCK_TYPES = {
 };
 
 // Сетка экрана «Герой»: 12 колонок, ряд 0,5rem. w — ширина в колонках, h — высота в рядах (0 — по содержимому).
-export const GRID = { cols: 12, minW: 4, minH: 8, maxH: 400 };
+export const GRID = { cols: 12, minW: 3, minH: 8, maxH: 400 };   // самый узкий блок — ¼
 export const clampW = w => Math.min(GRID.cols, Math.max(GRID.minW, Math.round(w) || GRID.cols));
 // Вид блока: «авто» меняется от размера, остальное — закреплено вручную
 export const BLOCK_VIEWS = {
@@ -117,7 +117,7 @@ export function normalizeHero(h) {
   out.info = arr(h.info).map(f => ({ id: id(f.id), k: str(f.k, 60), v: str(f.v, 200) }));
   let head = false;
   out.blocks = arr(h.blocks).filter(b => b && BLOCK_TYPES[b.type]).filter(b => (b.type === 'head' ? !head && (head = true) : true)).map(b => {
-    const o = { id: id(b.id), type: b.type, title: str(b.title, 60), w: clampW(num(b.w, GRID.cols)), h: clampH(num(b.h, 0)),
+    const o = { id: id(b.id), type: b.type, title: str(b.title, 60), w: clampW(num(b.w, GRID.cols)), h: b.type === 'head' ? 0 : clampH(num(b.h, 0)),
       view: (BLOCK_VIEWS[b.type] || []).some(([v]) => v === b.view) ? b.view : 'auto', bare: b.type === 'head' || !!b.bare, fold: !!b.fold };
     if (b.type === 'note') o.text = str(b.text, 20000);
     if (b.type === 'stats') o.items = arr(b.items).map(s => ({ id: id(s.id), name: str(s.name, 40), short: str(s.short, 12), value: str(s.value, 20), sub: str(s.sub, 20), plus: s.plus !== false, note: str(s.note, 4000) }));
