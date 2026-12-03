@@ -2,26 +2,32 @@
 
 export const uid = () => Math.random().toString(36).slice(2, 8) + Date.now().toString(36).slice(-4);
 
+export const HERO_V = 2;   // 2 — с 1.1.0: шапка стала блоком, «Под рукой» убран
 export function newHero(name = '') {
   const t = Date.now();
   return {
-    id: uid(), v: 1, name, created: t, updated: t,
+    id: uid(), v: HERO_V, name, created: t, updated: t,
     portrait: null,          // null | { g: 'welf-f-ranger' } | { p: 'data:image/jpeg;base64,…' }
+    accent: '',              // свой цвет героя ('' — золото)
     info: [],                // [{ id, k, v }] — раса, класс, уровень… что захочет игрок
-    blocks: [],              // блоки экрана «Герой»
+    blocks: [newBlock('head')],   // блоки экрана «Герой»; шапка — тоже блок
     skills: [],              // группы навыков: [{ id, name, open, items: [{ id, name, value, mark, note }] }]
     bag: { money: [], groups: [] },
-    notes: [],               // [{ id, title, text, t }]
+    notes: [],               // [{ id, title, text, t, pin }]
+    lists: [],               // свои вкладки-списки: [{ id, name, icon, groups }] — как «Навыки»
+    tabs: { order: [], hidden: [], names: {} },   // порядок, скрытые и свои названия вкладок
+    seen: { conds: [] },     // что игрок уже вписывал (подсказки)
     log: [],                 // журнал: [{ t, k, x, a, b }] — что, было, стало
   };
 }
 
 // Типы блоков экрана «Герой»
 export const BLOCK_TYPES = {
+  head: { title: 'Шапка', icon: 'user-round', hint: 'Портрет, имя, раса и класс', one: true },
   stats: { title: 'Характеристики', icon: 'layout-grid', hint: 'Плитки с числом: сила, класс доспеха, скорость…' },
   tracks: { title: 'Шкалы', icon: 'gauge', hint: 'Здоровье, мана, ячейки, заряды, счётчики' },
   conds: { title: 'Состояния', icon: 'tag', hint: 'Метки вроде «Отравлен» или «Концентрация»' },
-  pinned: { title: 'Под рукой', icon: 'hand', hint: 'Предметы из сумки с отметкой «Под рукой»' },
+  gear: { title: 'Снаряжение', icon: 'shield', hint: 'Свои слоты: голова, нагрудник, оружие в руке…' },
   note: { title: 'Заметка', icon: 'type', hint: 'Свободный текст: языки, владения, черты' },
 };
 
@@ -30,17 +36,18 @@ export const GRID = { cols: 12, minW: 4, minH: 8, maxH: 400 };
 export const clampW = w => Math.min(GRID.cols, Math.max(GRID.minW, Math.round(w) || GRID.cols));
 // Вид блока: «авто» меняется от размера, остальное — закреплено вручную
 export const BLOCK_VIEWS = {
+  head: [['auto', 'Авто'], ['full', 'Крупно'], ['compact', 'Компактно']],
   tracks: [['auto', 'Авто'], ['full', 'Полосы'], ['slim', 'Тонкие'], ['ring', 'Кольца'], ['num', 'Числа']],
   stats: [['auto', 'Авто'], ['tiles', 'Плитки'], ['rows', 'Строки']],
   conds: [['auto', 'Авто'], ['chips', 'Метки'], ['count', 'Счётчик']],
-  pinned: [['auto', 'Авто'], ['full', 'Полный'], ['short', 'Короткий']],
+  gear: [['auto', 'Авто'], ['list', 'Строки'], ['stack', 'Столбик'], ['tiles', 'Плитки']],
 };
 export const clampH = h => (h > 0 ? Math.min(GRID.maxH, Math.max(GRID.minH, Math.round(h))) : 0);
 
 export function newBlock(type) {
-  const b = { id: uid(), type, title: BLOCK_TYPES[type] ? BLOCK_TYPES[type].title : 'Блок', w: GRID.cols, h: 0, view: 'auto', bare: false };
+  const b = { id: uid(), type, title: type === 'head' ? '' : BLOCK_TYPES[type] ? BLOCK_TYPES[type].title : 'Блок', w: GRID.cols, h: 0, view: 'auto', bare: type === 'head', fold: false };
   if (type === 'note') b.text = '';
-  else if (type !== 'pinned') b.items = [];
+  else if (type !== 'head') b.items = [];
   return b;
 }
 
@@ -52,20 +59,43 @@ export const TRACK_KINDS = {
 };
 export const COLORS = ['red', 'gold', 'teal', 'blue', 'violet', 'green', 'orange', 'steel'];
 
+// pm — кнопки «−» и «+» по краям полосы; top — в верхней строке (null — сам решает: первое здоровье); neg — счётчик уходит в минус
 export function newTrack(kind = 'bar') {
-  const t = { id: uid(), name: '', kind, cur: 0, max: 0, temp: 0, color: kind === 'health' ? 'red' : 'blue' };
+  const t = { id: uid(), name: '', kind, cur: 0, max: 0, temp: 0, color: kind === 'health' ? 'red' : 'blue', pm: true, top: null, neg: false };
   if (kind === 'health') { t.cur = 10; t.max = 10; }
   if (kind === 'bar') { t.cur = 10; t.max = 10; }
   if (kind === 'pips') { t.cur = 3; t.max = 3; t.color = 'gold'; }
   return t;
 }
-// plus: малое число — прибавка (большое число показывает сумму) или просто пометка рядом
-export const newStat = () => ({ id: uid(), name: '', value: '10', sub: '', plus: true, note: '' });
+// plus: малое число — прибавка (большое число показывает сумму) или просто пометка рядом; short — коротко для узкой плитки
+export const newStat = () => ({ id: uid(), name: '', short: '', value: '10', sub: '', plus: true, note: '' });
 export const newSkill = () => ({ id: uid(), name: '', value: '', mark: 0, note: '' });
-export const newItem = () => ({ id: uid(), name: '', qty: 1, note: '', params: [], worn: false, pin: false });
+export const newItem = () => ({ id: uid(), name: '', qty: 1, note: '', params: [], worn: false });
 export const newGroup = (name = '') => ({ id: uid(), name, open: true, items: [] });
 export const newMoney = () => ({ id: uid(), name: '', value: 0 });
-export const newNote = () => ({ id: uid(), title: '', text: '', t: Date.now() });
+export const newNote = () => ({ id: uid(), title: '', text: '', t: Date.now(), pin: false });
+// Слот снаряжения: name — место («Голова»), value — что там («Шлем стража»), sub — коротко справа («КД +1»), ref — предмет сумки
+export const newSlot = (name = '') => ({ id: uid(), name, value: '', sub: '', note: '', ref: '' });
+export const newList = (name = '') => ({ id: uid(), name, icon: 'scroll-text', groups: [] });
+
+// ---------- вкладки ----------
+export const BASE_TABS = [
+  ['hero', 'Герой', 'user-round'],
+  ['skills', 'Навыки', 'sparkles'],
+  ['bag', 'Сумка', 'backpack'],
+  ['notes', 'Записи', 'notebook-pen'],
+];
+// Вкладки героя: свой порядок, свои названия, скрытые не показываем; свои списки — после встроенных
+export function heroTabs(h, all = false) {
+  if (!h) return BASE_TABS;
+  const t = h.tabs || { order: [], hidden: [], names: {} };
+  const known = [...BASE_TABS.map(x => [...x]), ...(h.lists || []).map(l => ['x:' + l.id, l.name || 'Список', l.icon || 'scroll-text'])];
+  const byKey = new Map(known.map(x => [x[0], x]));
+  const order = [...t.order.filter(k => byKey.has(k)), ...known.map(x => x[0]).filter(k => !t.order.includes(k))];
+  return order.map(k => { const x = byKey.get(k); return [k, (t.names && t.names[k]) || x[1], x[2]]; })
+    .filter(([k]) => all || k === 'hero' || !t.hidden.includes(k));
+}
+
 
 // ---------- проверка данных (из файла или старой версии) ----------
 const str = (x, max = 4000) => (typeof x === 'string' ? x : x == null ? '' : String(x)).slice(0, max);
@@ -73,6 +103,7 @@ const num = (x, d = 0) => { const n = Number(x); return Number.isFinite(n) ? Mat
 const id = x => (typeof x === 'string' && /^[\w-]{1,40}$/.test(x) ? x : uid());
 const arr = x => (Array.isArray(x) ? x : []);
 
+const TAB_ID = x => typeof x === 'string' && /^(hero|skills|bag|notes|x:[\w-]{1,40})$/.test(x);
 export function normalizeHero(h) {
   h = h && typeof h === 'object' ? h : {};
   const out = newHero(str(h.name, 120));
@@ -82,33 +113,46 @@ export function normalizeHero(h) {
   const p = h.portrait;
   if (p && typeof p.g === 'string' && /^[a-z]+(-[mf]-[a-z]+)?$/.test(p.g)) out.portrait = { g: p.g };
   else if (p && typeof p.p === 'string' && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(p.p)) out.portrait = { p: p.p };
+  out.accent = COLORS.includes(h.accent) ? h.accent : '';
   out.info = arr(h.info).map(f => ({ id: id(f.id), k: str(f.k, 60), v: str(f.v, 200) }));
-  out.blocks = arr(h.blocks).filter(b => b && BLOCK_TYPES[b.type]).map(b => {
+  let head = false;
+  out.blocks = arr(h.blocks).filter(b => b && BLOCK_TYPES[b.type]).filter(b => (b.type === 'head' ? !head && (head = true) : true)).map(b => {
     const o = { id: id(b.id), type: b.type, title: str(b.title, 60), w: clampW(num(b.w, GRID.cols)), h: clampH(num(b.h, 0)),
-      view: (BLOCK_VIEWS[b.type] || []).some(([v]) => v === b.view) ? b.view : 'auto', bare: !!b.bare };
+      view: (BLOCK_VIEWS[b.type] || []).some(([v]) => v === b.view) ? b.view : 'auto', bare: b.type === 'head' || !!b.bare, fold: !!b.fold };
     if (b.type === 'note') o.text = str(b.text, 20000);
-    if (b.type === 'stats') o.items = arr(b.items).map(s => ({ id: id(s.id), name: str(s.name, 40), value: str(s.value, 20), sub: str(s.sub, 20), plus: s.plus !== false, note: str(s.note, 4000) }));
-    if (b.type === 'tracks') o.items = arr(b.items).map(t => ({
-      id: id(t.id), name: str(t.name, 40), kind: TRACK_KINDS[t.kind] ? t.kind : 'bar',
-      cur: num(t.cur), max: Math.max(0, num(t.max)), temp: Math.max(0, num(t.temp)),
-      color: COLORS.includes(t.color) ? t.color : 'blue',
-    }));
-    if (b.type === 'conds') o.items = arr(b.items).map(c => ({ id: id(c.id), name: str(c.name, 40) }));
+    if (b.type === 'stats') o.items = arr(b.items).map(s => ({ id: id(s.id), name: str(s.name, 40), short: str(s.short, 12), value: str(s.value, 20), sub: str(s.sub, 20), plus: s.plus !== false, note: str(s.note, 4000) }));
+    if (b.type === 'tracks') o.items = arr(b.items).map(t => {
+      const kind = TRACK_KINDS[t.kind] ? t.kind : 'bar', neg = kind === 'counter' && !!t.neg;
+      return {
+        id: id(t.id), name: str(t.name, 40), kind,
+        cur: neg ? num(t.cur) : Math.max(0, num(t.cur)), max: Math.max(0, num(t.max)), temp: Math.max(0, num(t.temp)),
+        color: COLORS.includes(t.color) ? t.color : 'blue', pm: t.pm !== false, top: t.top === true ? true : t.top === false ? false : null, neg,
+      };
+    });
+    if (b.type === 'conds') { o.items = arr(b.items).map(c => ({ id: id(c.id), name: str(c.name, 40), n: Math.max(0, Math.min(99, num(c.n))), note: str(c.note, 2000) })); o.tap = b.tap === 'open' ? 'open' : ''; }
+    if (b.type === 'gear') o.items = arr(b.items).map(x => ({ id: id(x.id), name: str(x.name, 40), value: str(x.value, 120), sub: str(x.sub, 24), note: str(x.note, 4000), ref: typeof x.ref === 'string' && /^[\w-]{1,40}$/.test(x.ref) ? x.ref : '' }));
     return o;
   });
+  // герой из 1.0: шапка была над блоками — ставим её первым блоком
+  if (num(h.v, 1) < HERO_V && !head) out.blocks.unshift(newBlock('head'));
   const group = (g, item) => ({ id: id(g.id), name: str(g.name, 60), open: g.open !== false, items: arr(g.items).map(item) });
-  out.skills = arr(h.skills).map(g => group(g, s => ({
-    id: id(s.id), name: str(s.name, 80), value: str(s.value, 20), mark: Math.min(2, Math.max(0, num(s.mark))), note: str(s.note, 8000),
-  })));
+  const skill = s => ({ id: id(s.id), name: str(s.name, 80), value: str(s.value, 20), mark: Math.min(2, Math.max(0, num(s.mark))), note: str(s.note, 8000) });
+  out.skills = arr(h.skills).map(g => group(g, skill));
   const bag = h.bag || {};
   out.bag.money = arr(bag.money).map(m => ({ id: id(m.id), name: str(m.name, 20), value: num(m.value) }));
   out.bag.groups = arr(bag.groups).map(g => group(g, it => ({
     id: id(it.id), name: str(it.name, 80), qty: Math.max(0, num(it.qty, 1)), note: str(it.note, 8000),
     params: arr(it.params).map(pp => ({ id: id(pp.id), k: str(pp.k, 40), v: str(pp.v, 200) })),
-    worn: !!it.worn, pin: !!it.pin,
+    worn: !!it.worn,
   })));
+  out.lists = arr(h.lists).slice(0, 12).map(l => ({ id: id(l.id), name: str(l.name, 30), icon: typeof l.icon === 'string' && /^[a-z0-9-]{1,30}$/.test(l.icon) ? l.icon : 'scroll-text', groups: arr(l.groups).map(g => group(g, skill)) }));
+  const tb = h.tabs || {};
+  const names = {};
+  Object.entries(tb.names && typeof tb.names === 'object' ? tb.names : {}).forEach(([k, v]) => { if (TAB_ID(k) && str(v, 30).trim()) names[k] = str(v, 30); });
+  out.tabs = { order: arr(tb.order).filter(TAB_ID).slice(0, 20), hidden: arr(tb.hidden).filter(TAB_ID).filter(k => k !== 'hero').slice(0, 20), names };
+  out.seen = { conds: arr(h.seen && h.seen.conds).map(x => str(x, 40)).filter(Boolean).slice(0, 40) };
   out.log = arr(h.log).slice(-300).filter(e => e && typeof e === 'object').map(e => ({ t: num(e.t, 0), k: str(e.k, 60), x: str(e.x, 120), a: str(e.a, 60), b: str(e.b, 60) }));
-  out.notes = arr(h.notes).map(n => ({ id: id(n.id), title: str(n.title, 120), text: str(n.text, 50000), t: num(n.t, Date.now()) }));
+  out.notes = arr(h.notes).map(n => ({ id: id(n.id), title: str(n.title, 120), text: str(n.text, 50000), t: num(n.t, Date.now()), pin: !!n.pin }));
   return out;
 }
 
@@ -122,15 +166,25 @@ export function levelField(h) {
 const NUM_RE = /[+\-−]?\d+/;
 export const hasNumber = s => NUM_RE.test(String(s || ''));
 // Сдвинуть первое число в строке на d, сохранив вид: «+2» → «+3», «30 фт» → «35 фт».
-export function stepValue(s, d) {
+// plus — ставить ли «+» у неотрицательных: true/false, а без него — как в строке (только явный «+»).
+// Минус ставится только у отрицательных: «1» → «0» → «-1» → «0» → «1», без «+».
+export function stepValue(s, d, plus = null) {
   s = String(s == null ? '' : s);
   const m = s.match(NUM_RE);
-  if (!m) return s.trim() === '' ? String(d) : s;
+  if (!m) return s.trim() === '' ? (d < 0 ? '-' + Math.abs(d) : (plus ? '+' : '') + d) : s;
   const raw = m[0];
-  const signed = raw[0] === '+' || raw[0] === '-' || raw[0] === '−';
   const n = parseInt(raw.replace('−', '-'), 10) + d;
-  const rep = signed ? (n >= 0 ? '+' + n : '-' + Math.abs(n)) : String(n);
+  const signed = plus == null ? raw[0] === '+' : !!plus;
+  const rep = n < 0 ? '-' + Math.abs(n) : (signed ? '+' : '') + n;
   return s.slice(0, m.index) + rep + s.slice(m.index + raw.length);
+}
+// Стоит ли у первого числа явный «+» (запоминается, пока открыта шторка со степпером)
+export const hasPlus = s => { const m = String(s || '').match(NUM_RE); return !!m && m[0][0] === '+'; };
+// Память знака для степпера: явный «+» включает, число без знака выключает, минус оставляет как было
+export function nextPlus(prev, typed) {
+  const m = String(typed || '').match(NUM_RE);
+  if (!m) return prev;
+  return m[0][0] === '+' ? true : m[0][0] === '-' || m[0][0] === '−' ? prev : false;
 }
 // Плитка: большое число и мелкая строка. Прибавка складывается со значением («3» и «+2» → 5, мелко «3 + 2»),
 // формат значения сохраняется («30 фт» и «+5» → «35 фт»). Пометка и нечисловое — как есть.
@@ -139,7 +193,8 @@ export function statView(s) {
   const v = String(s.value || ''), sub = String(s.sub || '').trim();
   if (s.plus !== false && INT_RE.test(sub) && hasNumber(v)) {
     const d = parseInt(sub.replace(/\s/g, '').replace('−', '-'), 10);
-    return { big: pretty(stepValue(v, d)), small: `${pretty(v.trim())} ${d < 0 ? '−' : '+'} ${Math.abs(d)}`, sum: true };
+    const m = v.match(NUM_RE), signed = !!m && /^[+\-−]/.test(m[0]);   // модификатор «-1» и «+2» → «+1»
+    return { big: pretty(stepValue(v, d, signed)), small: `${pretty(v.trim())} ${d < 0 ? '−' : '+'} ${Math.abs(d)}`, sum: true };
   }
   return { big: pretty(v || '—'), small: sub ? pretty(sub) : '', sum: false };
 }
@@ -162,7 +217,7 @@ export function applyTrack(t, mode, a) {
     t.temp = (t.temp || 0) - fromTemp;
     t.cur = Math.max(0, t.cur - (a - fromTemp));
   } else if (mode === 'heal' || mode === 'add') t.cur = capped(t.cur + a);
-  else if (mode === 'sub') t.cur = Math.max(0, t.cur - a);
+  else if (mode === 'sub') t.cur = t.neg && t.kind === 'counter' ? t.cur - a : Math.max(0, t.cur - a);
   else if (mode === 'temp') t.temp = a;
   else if (mode === 'set') t.cur = t.kind === 'pips' ? Math.min(t.max, a) : a;
 }

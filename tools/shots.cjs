@@ -63,7 +63,7 @@ const OVERFLOW = () => {
     const tab = async t => { if (phone) await p.click(`.tabbar .tab:has-text("${t}")`); else if (t !== 'Герой') { const s = p.locator(`.side-tabs button:has-text("${t}")`); if (await s.count()) await s.first().click(); } await p.waitForTimeout(250); };
     const close = async () => { await p.keyboard.press('Escape'); await p.waitForTimeout(300); };
     await snap('hero');
-    await p.click('.trk-health .btn.dmg'); await p.click('.kp:has-text("7")'); await snap('sheet-dmg', false); await close();
+    await p.click('.trk-health .trk-main'); await p.click('.kp:has-text("7")'); await snap('sheet-dmg', false); await close();
     await p.click('.tile >> nth=1'); await snap('sheet-stat', false); await close();
     await p.click('.trk-pips .trk-label >> nth=0'); await p.click('text=Настроить шкалу'); await snap('sheet-track-edit', false); await close();
     await p.click('.hero-head'); await snap('sheet-profile', false);
@@ -75,7 +75,11 @@ const OVERFLOW = () => {
       const h = JSON.parse(localStorage.getItem(k));
       const by = id => h.blocks.find(b => b.id === id);
       const tr = by('b1').items;
-      h.blocks.unshift({ id: 'w1', type: 'tracks', title: 'Здоровье', w: 4, h: 0, view: 'auto', bare: true, items: [{ ...tr[0], id: 'w1t' }] });
+      // шапка, рядом с ней кольцо здоровья (виджет у шапки)
+      if (!h.blocks.some(b => b.type === 'head')) h.blocks.unshift({ id: 'hd', type: 'head', title: '', w: 12, h: 0, view: 'auto', bare: true, fold: false });
+      h.v = 2;
+      const hd = h.blocks.find(b => b.type === 'head'); hd.w = 8;
+      h.blocks.splice(h.blocks.indexOf(hd) + 1, 0, { id: 'w1', type: 'tracks', title: 'Здоровье', w: 4, h: 0, view: 'auto', bare: true, items: [{ ...tr[0], id: 'w1t' }] });
       by('b2').w = 4; by('b4').w = 4; by('b1').w = 7; by('b5').w = 5;
       h.blocks.push({ id: 'w2', type: 'tracks', title: 'Кольца', w: 12, h: 0, view: 'ring', bare: false, items: tr.map(t => ({ ...t, id: t.id + 'r' })) });
       h.blocks.push({ id: 'w3', type: 'tracks', title: 'Числа', w: 6, h: 0, view: 'num', bare: false, items: tr.map(t => ({ ...t, id: t.id + 'n' })) });
@@ -92,6 +96,36 @@ const OVERFLOW = () => {
     if (await p.locator('.topbar.editing').count()) { await p.click('.topbar .btn.primary'); await p.waitForTimeout(250); }
     await p.click('.cond-count'); await snap('sheet-conds-list', false); await close();
     await p.click('[aria-label="Меню"]'); await p.click('.menu-row:has-text("Журнал изменений")'); await snap('sheet-journal', false); await close();
+    // 1.1: снаряжение, имена, «За столом», вкладки, вставка списком, лист текстом
+    const closeAll = async () => { for (let i = 0; i < 3 && await p.locator('.sheet').count(); i++) await close(); };
+    await p.click('.blk-gear .row-main >> nth=1'); await snap('sheet-slot', false); await closeAll();
+    await p.click('.blk-gear .blk-act'); await snap('sheet-gear-setup', false); await closeAll();
+    await p.click('.hero-head'); await p.click('.name-gen'); await snap('sheet-names', false); await closeAll();
+    await p.click('[aria-label="Меню"]'); await p.click('.menu-row:has-text("За столом")'); await p.waitForTimeout(450); await snap('glance', false);
+    await p.goBack(); await p.waitForTimeout(350);
+    await p.click('[aria-label="Меню"]'); await p.click('.menu-row:has-text("Вкладки")'); await snap('sheet-tabs', false); await closeAll();
+    await p.click('[aria-label="Меню"]'); await p.click('.menu-row:has-text("Вставить списком")');
+    await p.fill('.sheet-b textarea', 'Сила 16\nЛовкость: 14\nОчень длинное название характеристики +5'); await snap('sheet-paste', false); await closeAll();
+    await p.click('[aria-label="Меню"]'); await p.click('.menu-row:has-text("Лист текстом")'); await snap('sheet-as-text', false); await closeAll();
+    // опции вида: компактно + плотно + свёрнутый блок + цвет героя + две шкалы и отмена сверху
+    await p.evaluate(() => {
+      const idx = JSON.parse(localStorage.getItem('lh:index'));
+      Object.assign(idx.settings, { compact: true, dense: true, undoBar: true });
+      localStorage.setItem('lh:index', JSON.stringify(idx));
+      const k = Object.keys(localStorage).find(x => x.startsWith('lh:hero:'));
+      const h = JSON.parse(localStorage.getItem(k));
+      const b1 = h.blocks.find(b => b.id === 'b1');
+      b1.items[0].top = true; b1.items[4].top = true;
+      h.blocks.find(b => b.id === 'b6').fold = true;
+      h.accent = 'teal';
+      localStorage.setItem(k, JSON.stringify(h));
+    });
+    await p.reload(); await p.waitForSelector('.topbar'); await p.waitForTimeout(450);
+    await snap('hero-options');
+    await p.evaluate(() => { const el = document.querySelector('.wide .pane-hero'); if (el) el.scrollTop = 1e5; else window.scrollTo(0, 1e5); });
+    await p.waitForTimeout(400);
+    await snap('topbar-two', false);
+    await p.evaluate(() => window.scrollTo(0, 0));
     await tab('Навыки'); await snap('skills');
     await p.click('.row-main >> nth=1'); await snap('sheet-skill', false); await close();
     await tab('Сумка'); await snap('bag');

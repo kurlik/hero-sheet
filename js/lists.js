@@ -1,22 +1,25 @@
 // Экраны «Навыки», «Сумка», «Записи»: списки с группами, поиск, шторки правки.
 import { html, useState, useRef, useEffect } from './vendor/preact-htm.js';
-import { S, hero, change, openSheet, closeSheet, buzz, toast, emit } from './store.js';
+import { S, hero, change, openSheet, pushPage, closeSheet, buzz, toast, emit } from './store.js';
 import { Icon, Frame, Field, AutoText, Segmented, Stepper, Keypad, Empty, Grip, moveIn, registerSheet, primeKeyboard, useAutoFocus } from './ui.js';
-import { uid, newSkill, newItem, newGroup, newMoney, newNote, stepValue, pretty, plural } from './model.js';
+import { uid, newSkill, newItem, newGroup, newMoney, newNote, stepValue, hasPlus, nextPlus, pretty, plural } from './model.js';
 
-// Где лежат группы: навыки или сумка
-const groupsOf = (h, kind) => (kind === 'skills' ? h.skills : h.bag.groups);
+// Где лежат группы: навыки, сумка или свой список ('x:<id>' — своя вкладка, устроена как «Навыки»)
+const listOf = (h, kind) => (kind && kind.startsWith('x:') ? (h.lists || []).find(l => 'x:' + l.id === kind) : null);
+const groupsOf = (h, kind) => (kind === 'skills' ? h.skills : kind === 'bag' ? h.bag.groups : (listOf(h, kind) || { groups: [] }).groups);
 const findG = (h, kind, gid) => groupsOf(h, kind).find(g => g.id === gid);
 const findI = (h, kind, gid, iid) => { const g = findG(h, kind, gid); return g ? g.items.find(x => x.id === iid) : null; };
 const TXT = {
-  skills: { one: 'навык', few: 'навыка', many: 'навыков', add: 'Навык', newT: 'Новый навык', sheet: 'skill', groupPh: 'Например, Ловкость или Магия' },
-  bag: { one: 'предмет', few: 'предмета', many: 'предметов', add: 'Предмет', newT: 'Новый предмет', sheet: 'item', groupPh: 'Например, Рюкзак или Зелья' },
+  skills: { one: 'навык', few: 'навыка', many: 'навыков', add: 'Навык', newT: 'Новый навык', sheet: 'skill', groupPh: 'Например, Ловкость или Магия', find: 'Найти навык' },
+  bag: { one: 'предмет', few: 'предмета', many: 'предметов', add: 'Предмет', newT: 'Новый предмет', sheet: 'item', groupPh: 'Например, Рюкзак или Зелья', find: 'Найти предмет' },
+  list: { one: 'запись', few: 'записи', many: 'записей', add: 'Запись', newT: 'Новая запись', sheet: 'skill', groupPh: 'Например, Заговоры или Первый круг', find: 'Найти' },
 };
+const txt = kind => TXT[kind] || TXT.list;
 const norm = s => String(s || '').toLowerCase().replace(/ё/g, 'е');
 
 function addItemTo(kind, gid) {
   const h = hero();
-  const it = kind === 'skills' ? newSkill() : newItem();
+  const it = kind === 'bag' ? newItem() : newSkill();
   let g = gid;
   change(hh => {
     const list = groupsOf(hh, kind);
@@ -28,7 +31,7 @@ function addItemTo(kind, gid) {
     const gg = list.find(x => x.id === g); gg.open = true;
   });
   primeKeyboard();
-  openSheet(TXT[kind].sheet, { gid: g, iid: it.id, isNew: true });
+  openSheet(txt(kind).sheet, { kind, gid: g, iid: it.id, isNew: true });
   return h;
 }
 function addGroup(kind) {
@@ -40,7 +43,7 @@ function addGroup(kind) {
 
 function matches(kind, it, q) {
   if (!q) return true;
-  const hay = kind === 'skills'
+  const hay = kind !== 'bag'
     ? [it.name, it.note, it.value]
     : [it.name, it.note, ...it.params.map(p => p.k + ' ' + p.v)];
   return hay.some(x => norm(x).includes(q));
@@ -53,7 +56,7 @@ function GroupedList({ kind, Row }) {
   const qRaw = S.ui.search[kind] || '';
   const q = norm(qRaw.trim());
   const total = groups.reduce((n, g) => n + g.items.length, 0);
-  const T = TXT[kind];
+  const T = txt(kind);
   const onDropGroup = (from, to) => change(hh => moveIn(groupsOf(hh, kind), from, to));
   let found = 0;
   const shown = groups.map(g => {
@@ -65,7 +68,7 @@ function GroupedList({ kind, Row }) {
     ${total >= 6 || qRaw ? html`
       <div class="search">
         <${Icon} n="search" />
-        <input class="inp" type="search" value=${qRaw} placeholder=${kind === 'skills' ? 'Найти навык' : 'Найти предмет'} aria-label="Поиск"
+        <input class="inp" type="search" value=${qRaw} placeholder=${T.find} aria-label="Поиск"
           onInput=${e => { S.ui.search[kind] = e.currentTarget.value; emit(); }} />
         ${qRaw ? html`<button class="icon-btn sm" aria-label="Очистить поиск" onClick=${() => { S.ui.search[kind] = ''; emit(); }}><${Icon} n="x" /></button>` : null}
       </div>` : null}
@@ -97,7 +100,7 @@ function GroupedList({ kind, Row }) {
               </button>` : null}
             ${open ? html`
               <div class="list-card">
-                ${items.map(it => html`<${Row} key=${it.id} it=${it} g=${g} edit=${edit} onDrop=${onDropItem} />`)}
+                ${items.map(it => html`<${Row} key=${it.id} it=${it} g=${g} edit=${edit} onDrop=${onDropItem} kind=${kind} />`)}
                 ${!q ? html`<button class="row add-row" onClick=${() => addItemTo(kind, g.id)}><${Icon} n="plus" /> ${T.add}</button>` : null}
               </div>` : null}
           </section>`;
@@ -122,12 +125,26 @@ export function SkillsPane() {
   }
   return html`<div class="pane-in"><${GroupedList} kind="skills" Row=${SkillRow} /></div>`;
 }
+// Своя вкладка-список: как «Навыки» — группы, записи с числом, отметкой и описанием
+export function ListPane({ kind }) {
+  const h = hero();
+  const l = listOf(h, kind);
+  if (!l) return html`<div class="pane-in"><${Empty} icon="list" title="Списка больше нет" /></div>`;
+  if (!l.groups.length) {
+    return html`<div class="pane-in"><${Empty} icon=${l.icon || 'scroll-text'} title=${`«${l.name || 'Список'}» пока пуст`}
+      text="Записи с числом, отметкой и описанием, как в «Навыках». Группы помогают держать порядок.">
+      <button class="btn primary" onClick=${() => addItemTo(kind)}><${Icon} n="plus" /> Запись</button>
+      <button class="btn" onClick=${() => addGroup(kind)}><${Icon} n="folder-plus" /> Группа</button>
+    <//></div>`;
+  }
+  return html`<div class="pane-in"><${GroupedList} kind=${kind} Row=${SkillRow} /></div>`;
+}
 const MARKS = ['', '◆', '◆◆'];
-function SkillRow({ it, g, edit, onDrop }) {
+function SkillRow({ it, g, edit, onDrop, kind = 'skills' }) {
   return html`
     <div class="row" data-dg>
       ${edit ? html`<${Grip} onDrop=${onDrop} />` : null}
-      <button class="row-main" onClick=${() => openSheet('skill', { gid: g.id, iid: it.id })}>
+      <button class="row-main" onClick=${() => openSheet('skill', { kind, gid: g.id, iid: it.id })}>
         <span class=${'mark m' + it.mark} aria-label=${it.mark ? 'Отмечен' : ''}>${it.mark ? MARKS[it.mark] : ''}</span>
         <span class="row-tx">
           <span class="row-t">${it.name || 'Без названия'}</span>
@@ -135,7 +152,7 @@ function SkillRow({ it, g, edit, onDrop }) {
         </span>
         ${it.value ? html`<span class=${'row-v num' + (it.mark ? ' marked' : '')}>${pretty(it.value)}</span>` : null}
       </button>
-      ${edit ? html`<button class="icon-btn danger sm" aria-label="Удалить" onClick=${rowDel('skills', g, it, 'Навык')}><${Icon} n="x" /></button>` : null}
+      ${edit ? html`<button class="icon-btn danger sm" aria-label="Удалить" onClick=${rowDel(kind, g, it, kind === 'skills' ? 'Навык' : 'Запись')}><${Icon} n="x" /></button>` : null}
     </div>`;
 }
 
@@ -173,32 +190,35 @@ function useCleanNew(kind, isNew, gid, iid) {
   return where;
 }
 
-function SkillSheet({ gid, iid, isNew, depth }) {
+function SkillSheet({ kind = 'skills', gid, iid, isNew, depth }) {
   const h = hero();
-  const where = useCleanNew('skills', isNew, gid, iid);
+  const where = useCleanNew(kind, isNew, gid, iid);
   const [g0, setG] = useState(gid);
   where.current.gid = g0;
-  const it = h && findI(h, 'skills', g0, iid);
+  const it = h && findI(h, kind, g0, iid);
   const nameRef = useRef(null);
+  const plusRef = useRef(null);   // «+» у значения: помним, каким оно было, пока шагаем через ноль
+  if (it && plusRef.current === null) plusRef.current = hasPlus(it.value);
   useAutoFocus(nameRef, !!isNew);
   if (!it) return html`<${Frame} title="Навык" depth=${depth}><${Empty} title="Уже удалено" /><//>`;
-  const set = (k, v) => change(hh => { findI(hh, 'skills', g0, iid)[k] = v; });
-  const del = () => { rowDel('skills', { id: g0 }, it, 'Навык')(); closeSheet(); };
+  const set = (k, v) => change(hh => { findI(hh, kind, g0, iid)[k] = v; });
+  const del = () => { rowDel(kind, { id: g0 }, it, kind === 'skills' ? 'Навык' : 'Запись')(); closeSheet(); };
   return html`
-    <${Frame} title=${isNew ? 'Новый навык' : (it.name || 'Навык')} depth=${depth}
-      foot=${html`${!isNew ? html`<button class="btn ghost danger" onClick=${del}><${Icon} n="trash-2" /> Удалить</button>` : null}<button class="btn primary grow" onClick=${() => closeSheet()}>Готово</button>`}>
+    <${Frame} title=${isNew ? txt(kind).newT : (it.name || txt(kind).add)} depth=${depth}
+      foot=${html`${!isNew ? html`<button class="btn ghost danger" onClick=${del}><${Icon} n="trash-2" /> Удалить</button>` : html`<button class="btn ghost" disabled=${!it.name.trim()} onClick=${() => addItemTo(kind, g0)}><${Icon} n="plus" /> Ещё</button>`}<button class="btn primary grow" onClick=${() => closeSheet()}>Готово</button>`}>
       <${Field} label="Название">
-        <input ref=${nameRef} class="inp" value=${it.name} maxLength="80" placeholder="Например, Скрытность" onInput=${e => set('name', e.currentTarget.value)} />
+        <input ref=${nameRef} class="inp" value=${it.name} maxLength="80" placeholder=${kind === 'skills' ? 'Например, Скрытность' : 'Название'} onInput=${e => set('name', e.currentTarget.value)} />
       <//>
       <div class="field"><span class="field-l">Значение</span>
-        <${Stepper} big value=${it.value} onStep=${d => set('value', stepValue(it.value, d))}>
-          <input class="inp step-in" value=${it.value} maxLength="20" placeholder="+0" aria-label="Значение" onInput=${e => set('value', e.currentTarget.value)} />
+        <${Stepper} big value=${it.value} onStep=${d => set('value', stepValue(findI(hero(), kind, g0, iid).value, d, plusRef.current))}>
+          <input class="inp step-in" value=${it.value} maxLength="20" placeholder="+0" aria-label="Значение"
+            onInput=${e => { plusRef.current = nextPlus(plusRef.current, e.currentTarget.value); set('value', e.currentTarget.value); }} />
         <//>
       </div>
       <div class="field"><span class="field-l">Отметка (например, владение и экспертиза)</span>
         <${Segmented} value=${it.mark} options=${[[0, 'Нет'], [1, '◆'], [2, '◆◆']]} onChange=${v => set('mark', v)} />
       </div>
-      <${GroupPicker} kind="skills" gid=${g0} onPick=${to => { moveToGroup('skills', g0, iid, to); setG(to); }} />
+      <${GroupPicker} kind=${kind} gid=${g0} onPick=${to => { moveToGroup(kind, g0, iid, to); setG(to); }} />
       <${Field} label="Описание">
         <${AutoText} value=${it.note} rows="3" placeholder="Что даёт, когда применять, урон, дистанция…" onInput=${v => set('note', v)} />
       <//>
@@ -222,7 +242,7 @@ function GroupSheet({ kind, gid, isNew, depth }) {
     <${Frame} title=${isNew ? 'Новая группа' : 'Группа'} depth=${depth} foot=${html`<button class="btn primary grow" onClick=${() => closeSheet()}>Готово</button>`}>
       <form onSubmit=${e => { e.preventDefault(); closeSheet(); }}>
         <${Field} label="Название">
-          <input ref=${ref} class="inp" value=${g.name} maxLength="60" placeholder=${TXT[kind].groupPh} enterkeyhint="done"
+          <input ref=${ref} class="inp" value=${g.name} maxLength="60" placeholder=${txt(kind).groupPh} enterkeyhint="done"
             onInput=${e => change(hh => { findG(hh, kind, gid).name = e.currentTarget.value; })} />
         <//>
       </form>
@@ -254,8 +274,7 @@ function ItemRow({ it, g, edit, onDrop }) {
       <button class="row-main" onClick=${() => openSheet('item', { gid: g.id, iid: it.id })}>
         <span class="row-tx">
           <span class="row-t">${it.name || 'Без названия'}
-            ${it.worn ? html`<span class="badge">Надето</span>` : null}
-            ${it.pin ? html`<${Icon} n="hand" cls="pin-ic" />` : null}</span>
+            ${it.worn ? html`<span class="badge">Надето</span>` : null}</span>
           ${sub ? html`<span class="row-s">${sub}</span>` : null}
         </span>
         ${it.qty !== 1 ? html`<span class="row-q num">×${it.qty}</span>` : null}
@@ -289,7 +308,7 @@ function ItemSheet({ gid, iid, isNew, depth }) {
   const have = new Set(it.params.map(p => p.k.trim().toLowerCase()));
   return html`
     <${Frame} title=${isNew ? 'Новый предмет' : (it.name || 'Предмет')} depth=${depth}
-      foot=${html`${!isNew ? html`<button class="btn ghost danger" onClick=${del}><${Icon} n="trash-2" /> Удалить</button>` : null}<button class="btn primary grow" onClick=${() => closeSheet()}>Готово</button>`}>
+      foot=${html`${!isNew ? html`<button class="btn ghost danger" onClick=${del}><${Icon} n="trash-2" /> Удалить</button>` : html`<button class="btn ghost" disabled=${!it.name.trim()} onClick=${() => addItemTo('bag', g0)}><${Icon} n="plus" /> Ещё</button>`}<button class="btn primary grow" onClick=${() => closeSheet()}>Готово</button>`}>
       <${Field} label="Название">
         <input ref=${nameRef} class="inp" value=${it.name} maxLength="80" placeholder="Например, Зелье лечения" onInput=${e => set('name', e.currentTarget.value)} />
       <//>
@@ -301,7 +320,7 @@ function ItemSheet({ gid, iid, isNew, depth }) {
       </div>
       <div class="toggles">
         <button class=${'tgl' + (it.worn ? ' on' : '')} aria-pressed=${it.worn ? 'true' : 'false'} onClick=${() => { buzz(); set('worn', !it.worn); }}><${Icon} n="shield" /> Надето</button>
-        <button class=${'tgl' + (it.pin ? ' on' : '')} aria-pressed=${it.pin ? 'true' : 'false'} onClick=${() => { buzz(); const next = !it.pin; set('pin', next); ensurePinnedBlock(next); }}><${Icon} n="hand" /> Под рукой</button>
+        ${isNew ? null : html`<button class="tgl" onClick=${() => pushPage('item-gear', { gid: g0, iid })}><${Icon} n="shirt" /> В снаряжение</button>`}
       </div>
       <${Field} label="Описание">
         <${AutoText} value=${it.note} rows="3" placeholder="Как выглядит, что делает, откуда взялся…" onInput=${v => set('note', v)} />
@@ -326,14 +345,6 @@ function ItemSheet({ gid, iid, isNew, depth }) {
     <//>`;
 }
 registerSheet('item', ItemSheet);
-
-// Отметил «Под рукой», а блока на экране «Герой» нет — добавим его и скажем об этом
-function ensurePinnedBlock(on) {
-  const h = hero();
-  if (!on || h.blocks.some(b => b.type === 'pinned')) return;
-  change(hh => hh.blocks.push({ id: uid(), type: 'pinned', title: 'Под рукой' }));
-  toast('Предмет теперь на экране «Герой» в блоке «Под рукой»');
-}
 
 // ---------- кошелёк ----------
 function Wallet() {
@@ -413,31 +424,76 @@ function MoneySheet({ mid, isNew, depth }) {
 registerSheet('money', MoneySheet);
 
 // ---------- записи ----------
+// Строка-галочка: «[ ] купить стрелы», «- [x] отдать долг»
+const CHECK_RE = /^(\s*(?:[-*]\s*)?)\[( |x|х)\]\s?(.*)$/i;
+function toggleLine(text, i) {
+  const lines = text.split('\n');
+  const m = lines[i] && lines[i].match(CHECK_RE);
+  if (!m) return text;
+  lines[i] = `${m[1]}[${m[2] === ' ' ? 'x' : ' '}] ${m[3]}`;
+  return lines.join('\n');
+}
+// Превью записи: до 6 строк, галочки нажимаются прямо в карточке
+function NotePreview({ n }) {
+  const body = n.title ? n.text : n.text.split('\n').slice(1).join('\n');
+  const off = n.title ? 0 : 1;
+  const lines = body.split('\n');
+  if (!body.trim()) return null;
+  const tick = (e, i) => {
+    e.stopPropagation();
+    buzz();
+    change(hh => { const x = hh.notes.find(y => y.id === n.id); x.text = toggleLine(x.text, i + off); });
+  };
+  return html`<span class="note-x">${lines.slice(0, 6).map((ln, i) => {
+    const m = ln.match(CHECK_RE);
+    if (!m) return html`<span class="nx-l" key=${i}>${ln || '\u00a0'}</span>`;
+    const on = m[2] !== ' ';
+    return html`<span class=${'nx-l nx-c' + (on ? ' on' : '')} key=${i}>
+      <button class="nx-box" role="checkbox" aria-checked=${on ? 'true' : 'false'} aria-label=${m[3] || 'Пункт'} onClick=${e => tick(e, i)}><${Icon} n=${on ? 'square-check' : 'square'} /></button><span class="nx-t">${m[3]}</span></span>`;
+  })}${lines.length > 6 ? html`<span class="nx-more">…</span>` : null}</span>`;
+}
 export function NotesPane() {
   const h = hero();
   const edit = S.ui.edit;
   const add = () => { const n = newNote(); change(hh => hh.notes.unshift(n)); primeKeyboard(); openSheet('note', { nid: n.id, isNew: true }); };
-  const onDrop = (from, to) => change(hh => moveIn(hh.notes, from, to));
   if (!h.notes.length) {
     return html`<div class="pane-in"><${Empty} icon="notebook-pen" title="Записей нет"
       text="Квесты, имена, долги, подсказки мастера — всё, что не хочется забыть до следующей игры.">
       <button class="btn primary" onClick=${add}><${Icon} n="plus" /> Запись</button><//></div>`;
   }
+  const qRaw = S.ui.search.notes || '';
+  const q = norm(qRaw.trim());
+  const hit = n => !q || norm(n.title + ' ' + n.text).includes(q);
+  const pinned = h.notes.filter(n => n.pin && hit(n)), rest = h.notes.filter(n => !n.pin && hit(n));
+  // перетаскивание внутри своей части: двигаем в общем списке по id
+  const dropIn = part => (from, to) => change(hh => {
+    const a = hh.notes.findIndex(x => x.id === part[from].id), b = hh.notes.findIndex(x => x.id === part[to].id);
+    moveIn(hh.notes, a, b);
+  });
+  const card = (n, onDrop) => html`
+    <div class="note-cell" data-dg key=${n.id}>
+      ${edit ? html`<${Grip} onDrop=${onDrop} />` : null}
+      <div class=${'note-card' + (n.pin ? ' pinned' : '')} role="button" tabindex="0" onClick=${() => openSheet('note', { nid: n.id })}
+        onKeyDown=${e => { if (e.key === 'Enter') openSheet('note', { nid: n.id }); }}>
+        <span class="note-t">${n.pin ? html`<${Icon} n="pin" cls="note-pin" />` : null}${n.title || firstLine(n.text) || 'Без названия'}</span>
+        ${n.text && (n.title || n.text.includes('\n')) ? html`<${NotePreview} n=${n} />` : null}
+        <span class="note-d">${fmtDate(n.t)}</span>
+      </div>
+      ${edit ? html`<button class="icon-btn danger sm" aria-label="Удалить запись" onClick=${() => change(hh => { hh.notes = hh.notes.filter(x => x.id !== n.id); }, 'Запись удалена')}><${Icon} n="x" /></button>` : null}
+    </div>`;
   return html`
     <div class="pane-in">
       <button class="add-block top" onClick=${add}><${Icon} n="plus" /> Новая запись</button>
-      <div class="notes">
-        ${h.notes.map(n => html`
-          <div class="note-cell" data-dg key=${n.id}>
-            ${edit ? html`<${Grip} onDrop=${onDrop} />` : null}
-            <button class="note-card" onClick=${() => openSheet('note', { nid: n.id })}>
-              <span class="note-t">${n.title || firstLine(n.text) || 'Без названия'}</span>
-              ${n.text && (n.title || n.text.includes('\n')) ? html`<span class="note-x">${n.title ? n.text : n.text.split('\n').slice(1).join('\n')}</span>` : null}
-              <span class="note-d">${fmtDate(n.t)}</span>
-            </button>
-            ${edit ? html`<button class="icon-btn danger sm" aria-label="Удалить запись" onClick=${() => change(hh => { hh.notes = hh.notes.filter(x => x.id !== n.id); }, 'Запись удалена')}><${Icon} n="x" /></button>` : null}
-          </div>`)}
-      </div>
+      ${h.notes.length >= 6 || qRaw ? html`
+        <div class="search">
+          <${Icon} n="search" />
+          <input class="inp" type="search" value=${qRaw} placeholder="Найти в записях" aria-label="Поиск по записям"
+            onInput=${e => { S.ui.search.notes = e.currentTarget.value; emit(); }} />
+          ${qRaw ? html`<button class="icon-btn sm" aria-label="Очистить поиск" onClick=${() => { S.ui.search.notes = ''; emit(); }}><${Icon} n="x" /></button>` : null}
+        </div>` : null}
+      ${q && !pinned.length && !rest.length ? html`<${Empty} icon="search" title="Ничего не нашлось" text=${`По запросу «${qRaw.trim()}» пусто.`} />` : null}
+      ${pinned.length ? html`<div class="notes pinned-notes">${pinned.map(n => card(n, dropIn(pinned)))}</div>` : null}
+      <div class="notes">${rest.map(n => card(n, dropIn(rest)))}</div>
     </div>`;
 }
 const firstLine = t => String(t || '').split('\n')[0].trim();
@@ -463,11 +519,24 @@ function NoteSheet({ nid, isNew, depth }) {
   if (!n) return html`<${Frame} title="Запись" depth=${depth}><${Empty} title="Уже удалено" /><//>`;
   const set = (k, v) => change(hh => { const x = hh.notes.find(y => y.id === nid); x[k] = v; x.t = Date.now(); });
   const del = () => { change(hh => { hh.notes = hh.notes.filter(x => x.id !== nid); }, 'Запись удалена'); closeSheet(); };
+  // «Пункт»: новая строка-галочка там, где курсор
+  const addCheck = () => {
+    const el = ref.current;
+    const t = n.text, at = el && document.activeElement === el ? el.selectionEnd : t.length;
+    const lineStart = t.lastIndexOf('\n', at - 1) + 1;
+    const cur = t.slice(lineStart, at);
+    const ins = (cur.trim() ? '\n' : '') + '[ ] ';
+    const next = t.slice(0, at) + ins + t.slice(at);
+    set('text', next);
+    requestAnimationFrame(() => { if (!el) return; el.focus(); const p = at + ins.length; try { el.setSelectionRange(p, p); } catch (e) { /* ничего */ } });
+  };
+  const pin = () => { buzz(); change(hh => { const x = hh.notes.find(y => y.id === nid); x.pin = !x.pin; }); };
   return html`
     <${Frame} title=${isNew ? 'Новая запись' : 'Запись'} sub=${isNew ? '' : fmtDate(n.t)} depth=${depth}
-      foot=${html`${!isNew ? html`<button class="btn ghost danger" onClick=${del}><${Icon} n="trash-2" /> Удалить</button>` : null}<button class="btn primary grow" onClick=${() => closeSheet()}>Готово</button>`}>
+      head=${html`<button class=${'icon-btn' + (n.pin ? ' on' : '')} aria-pressed=${n.pin ? 'true' : 'false'} aria-label=${n.pin ? 'Открепить' : 'Закрепить сверху'} onClick=${pin}><${Icon} n=${n.pin ? 'pin-off' : 'pin'} /></button>`}
+      foot=${html`${!isNew ? html`<button class="btn ghost danger" onClick=${del}><${Icon} n="trash-2" /> Удалить</button>` : null}<button class="btn ghost" onPointerDown=${e => e.preventDefault()} onClick=${addCheck}><${Icon} n="square-check" /> Пункт</button><button class="btn primary grow" onClick=${() => closeSheet()}>Готово</button>`}>
       <input class="inp inp-title" value=${n.title} maxLength="120" placeholder="Заголовок" aria-label="Заголовок" onInput=${e => set('title', e.currentTarget.value)} />
-      <${AutoText} inRef=${ref} value=${n.text} rows="8" cls="area-big" placeholder="Текст записи" onInput=${v => set('text', v)} />
+      <${AutoText} inRef=${ref} value=${n.text} rows="8" cls="area-big" placeholder="Текст записи. Строка «[ ] …» станет галочкой." onInput=${v => set('text', v)} />
     <//>`;
 }
 NoteSheet.wide = true;

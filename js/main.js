@@ -1,6 +1,6 @@
 // Запуск: данные, отрисовка, офлайн-режим, установка, экран без сна.
 import { html, render } from './vendor/preact-htm.js';
-import { S, load, emit, settings, flush } from './store.js';
+import { S, load, emit, settings, flush, hero } from './store.js';
 import { SPRITE } from './icons.js';
 import { App, applyLook } from './app.js';
 
@@ -22,20 +22,53 @@ function layout() {
 [mqWide, mqX, mqStandalone].forEach(m => m.addEventListener && m.addEventListener('change', layout));
 layout();
 
+// Ярлыки значка (долгое нажатие на иконку): ?tab=bag, ?open=glance
+try {
+  const q = new URLSearchParams(location.search);
+  const t = q.get('tab');
+  if (t && /^(hero|skills|bag|notes)$/.test(t) && hero()) S.ui.tab = t;
+  if (q.get('open') === 'glance' && hero()) S.ui.glance = true;
+  if (t || q.get('open')) history.replaceState(null, '', location.pathname);
+} catch (e) { /* ничего */ }
+
 render(html`<${App} />`, document.getElementById('app'));
 document.documentElement.classList.add('ready');
 
-// Клавиатура на iPhone: поднимаем шторку над ней
+// Клавиатура: шторка встаёт над ней, поле с курсором не уходит под неё.
+// iPhone: клавиатура не меняет страницу, сдвигаем шторку на её высоту (--kb).
+// Android (interactive-widget=resizes-content): страница сама ужимается, отмечаем только «клавиатура открыта».
 const vv = window.visualViewport;
+const root = document.documentElement;
+const typing = () => { const a = document.activeElement; return !!a && (a.tagName === 'INPUT' || a.tagName === 'TEXTAREA') && !a.classList.contains('kb-primer') && a.type !== 'range'; };
+let tall = 0, tallW = 0;
+function keepInView() {
+  const a = document.activeElement;
+  if (!typing() || !a.closest('.sheet')) return;
+  const box = a.closest('.sheet-b');
+  if (!box) return;
+  const r = a.getBoundingClientRect(), b = box.getBoundingClientRect();
+  const pad = 12;
+  if (r.bottom > b.bottom - pad) box.scrollTop += r.bottom - b.bottom + pad;
+  else if (r.top < b.top + pad) box.scrollTop -= b.top + pad - r.top;
+}
 if (vv) {
+  let t = 0;
   const kb = () => {
+    if (window.innerWidth !== tallW) { tallW = window.innerWidth; tall = 0; }
+    tall = Math.max(tall, window.innerHeight);
     const gap = Math.max(0, window.innerHeight - vv.height - vv.offsetTop);
-    document.documentElement.style.setProperty('--kb', (gap > 60 ? gap : 0) + 'px');
-    document.documentElement.classList.toggle('kb-open', gap > 60);
-    document.documentElement.style.setProperty('--vvh', vv.height + 'px');
+    const open = gap > 60 || (typing() && tall - vv.height > 120);
+    root.style.setProperty('--kb', (gap > 60 ? gap : 0) + 'px');
+    root.style.setProperty('--vvh', vv.height + 'px');
+    root.style.setProperty('--vvt', vv.offsetTop + 'px');
+    root.classList.toggle('kb-open', open);
+    clearTimeout(t);
+    if (open) t = setTimeout(keepInView, 60);
   };
   vv.addEventListener('resize', kb);
   vv.addEventListener('scroll', kb);
+  document.addEventListener('focusin', () => setTimeout(kb, 30));
+  document.addEventListener('focusout', () => setTimeout(kb, 30));
   kb();
 }
 

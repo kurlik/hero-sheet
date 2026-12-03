@@ -48,7 +48,7 @@ const check = (name, cond, extra = '') => { all++; if (cond) ok++; console.log(`
   check('имя в шапке', await txt('.hero-name') === 'Лира');
   check('подпись под именем: «Эльф» (уровень не в подписи)', await txt('.hero-sub') === 'Эльф', await txt('.hero-sub'));
   check('уровень кружком на портрете: 3', await txt('.hero-head .pt-lvl') === '3');
-  check('пустой лист без предустановок', await count('.blk') === 0 && (await txt('.empty-t')) === 'Лист пока пуст');
+  check('пустой лист без предустановок (только шапка)', await count('.blk:not(.blk-head)') === 0 && await count('.blk-head') === 1 && (await txt('.empty-t')) === 'Лист пока пуст');
 
   // ---- характеристики ----
   await tap('.empty .btn.primary');
@@ -60,7 +60,7 @@ const check = (name, cond, extra = '') => { all++; if (cond) ok++; console.log(`
   await wait();
   check('степпер: 10 → 12', await p.locator('.step-in').inputValue() === '12');
   await tap('.chip:has-text("по D&D")');
-  check('подсказка D&D подставила +1', (await p.locator('.inp-row .inp').inputValue()) === '+1');
+  check('подсказка D&D подставила +1', (await p.locator('.sheet-b .inp-row').nth(1).locator('.inp').inputValue()) === '+1');
   await done();
   check('плитка: СИЛА 12 +1 (D&D — пометка)', (await txt('.tile')).replace(/\s/g, '') === 'Сила12+1', await txt('.tile'));
   await tap('.tile');
@@ -78,6 +78,27 @@ const check = (name, cond, extra = '') => { all++; if (cond) ok++; console.log(`
   await tap('.blk-stats .blk-act');
   await p.keyboard.press('Escape'); await wait(350);
   check('пустая новая плитка не остаётся', await count('.tile') === 1);
+  // знак: в минус и обратно — без лишнего «+»; «+» у значения помнится
+  const stepIn = () => p.locator('.step-in').inputValue();
+  const steps = async (lbl, n) => { for (let i = 0; i < n; i++) await p.locator(`.stepper.big .step-b[aria-label="${lbl}"]`).click(); await wait(); };
+  await tap('.blk-stats .blk-act');
+  await p.locator('.sheet-b .inp').first().fill('Удача');
+  await p.locator('.step-in').fill('1');
+  await steps('Меньше', 2);
+  const neg = await stepIn();
+  await steps('Больше', 2);
+  const back = await stepIn();
+  check('знак: 1 → −1 → 1 без «+»', neg === '-1' && back === '1', neg + ' → ' + back);
+  await p.locator('.step-in').fill('+2');
+  await steps('Меньше', 3);
+  await steps('Больше', 3);
+  check('знак: +2 → −1 → +2, «+» на месте', (await stepIn()) === '+2', await stepIn());
+  await tap('.sheet-f .btn:has-text("Ещё одну")');
+  check('«Ещё одну»: сразу следующая плитка', (await txt('.sheet-h h2')) === 'Новая характеристика' && await count('.tile') === 3, await count('.tile') + '');
+  await p.keyboard.press('Escape'); await wait(350);
+  check('пустая «ещё одна» не остаётся', await count('.tile') === 2);
+  await tap('.tile:has-text("Удача")'); await tap('.sheet-f .btn.danger');
+  check('плитка удалена из шторки', await count('.tile') === 1);
 
   // ---- шкалы ----
   await tap('.add-block');
@@ -88,8 +109,8 @@ const check = (name, cond, extra = '') => { all++; if (cond) ok++; console.log(`
   await p.locator('.step-in').first().fill('20');
   await done();
   check('здоровье 20/20', (await txt('.trk-health .trk-num')).startsWith('20/20'), await txt('.trk-health .trk-num'));
-  await tap('.trk-health .btn.dmg'); await keypad(7);
-  check('предпросмотр «20 → 13»', await txt('.kp-prev') === '20 → 13');
+  await tap('.trk-health .trk-main'); await keypad(7);
+  check('касание числа: ввод урона, предпросмотр «20 → 13»', await txt('.kp-prev') === '20 → 13');
   await tap('.track-sheet .btn.big');
   check('урон 7: 13/20', (await txt('.trk-health .trk-num')).startsWith('13/20'));
   await undo();
@@ -97,10 +118,31 @@ const check = (name, cond, extra = '') => { all++; if (cond) ok++; console.log(`
   await tap('.trk-health .trk-main');
   await tap('.seg button:has-text("Временные")'); await keypad(4); await tap('.track-sheet .btn.big');
   check('временные 4', (await txt('.trk-temp')) === '4');
-  await tap('.trk-health .btn.dmg'); await keypad(6); await tap('.track-sheet .btn.big');
+  await tap('.trk-health .trk-main'); await keypad(6); await tap('.track-sheet .btn.big');
   check('урон сначала снимает временные: 18/20 без щита', (await txt('.trk-health .trk-num')).startsWith('18/20') && await count('.trk-temp') === 0, await txt('.trk-health .trk-num'));
-  await tap('.trk-health .btn.heal'); await keypad(30); await tap('.track-sheet .btn.big');
+  await tap('.trk-health .trk-main'); await tap('.seg button:has-text("Лечение")'); await keypad(30); await tap('.track-sheet .btn.big');
   check('лечение не выше максимума', (await txt('.trk-health .trk-num')).startsWith('20/20'));
+  check('больших кнопок «Урон/Лечение» нет', await count('.trk-health .btn.dmg, .trk-health .btn.heal, .trk-acts') === 0);
+  // «−» и «+» по краям шкалы, шаг 1
+  const hp = () => txt('.trk-health .trk-num');
+  await tap('.trk-health .trk-pm[aria-label^="Урон 1"]');
+  check('«−» у края: 19/20', (await hp()).startsWith('19/20'), await hp());
+  await tap('.trk-health .trk-pm[aria-label^="Лечение 1"]');
+  check('«+» у края: 20/20', (await hp()).startsWith('20/20'), await hp());
+  // отмена на несколько шагов и «Вернуть на шаг вперёд»
+  await wait(1000);
+  await tap('.trk-health .trk-pm[aria-label^="Урон 1"]'); await wait(1000);
+  await tap('.trk-health .trk-pm[aria-label^="Урон 1"]'); await wait(1000);
+  const fromMenu = async n => { await tap('[aria-label="Меню"]'); await p.locator('.undo-sec .menu-row').nth(n).click(); await wait(350); };
+  await fromMenu(0);
+  const u1 = await hp();
+  await fromMenu(0);
+  const u2 = await hp();
+  check('отмена по шагам: 18 → 19 → 20', u1.startsWith('19/20') && u2.startsWith('20/20'), u1 + ' / ' + u2);
+  await fromMenu(1);
+  check('«Вернуть на шаг вперёд»: 19/20', (await hp()).startsWith('19/20'), await hp());
+  await fromMenu(1);
+  check('ещё шаг вперёд: 18/20', (await hp()).startsWith('18/20'), await hp());
   // кружки
   await tap('.blk-tracks .blk-act[aria-label="Добавить шкалу"]');
   await p.locator('.sheet-b .inp').first().fill('Ячейки');
@@ -111,7 +153,7 @@ const check = (name, cond, extra = '') => { all++; if (cond) ok++; console.log(`
   check('касание последнего кружка тратит его', await count('.trk-pips .pip.on') === 2);
   await tap('.trk-pips .pip >> nth=2');
   check('повторное касание возвращает', await count('.trk-pips .pip.on') === 3);
-  await tap('.trk-health .btn.dmg'); await keypad(5); await tap('.track-sheet .btn.big');
+  await tap('.trk-health .trk-main'); await keypad(5); await tap('.track-sheet .btn.big');
   await tap('.restore');
   check('«Восстановить всё» вернул здоровье', (await txt('.trk-health .trk-num')).startsWith('20/20'));
 
@@ -174,15 +216,42 @@ const check = (name, cond, extra = '') => { all++; if (cond) ok++; console.log(`
   await tap('.empty .btn.primary');
   await p.locator('.sheet-b .inp').first().fill('Зелье лечения');
   await p.locator('.stepper.big .step-b[aria-label="Больше"]').click();
-  await tap('.tgl:has-text("Под рукой")');
+  check('в предмете нет «Под рукой»', await count('.tgl:has-text("Под рукой")') === 0);
   await tap('.chip:has-text("Вес")');
   await p.locator('.info-v').fill('0,5 фнт');
   await done();
   check('предмет: ×2 и «Вес: 0,5 фнт»', (await txt('.row-q')) === '×2' && (await txt('.row-s')) === 'Вес: 0,5 фнт');
+  await tap('.grp .add-row');
+  await p.locator('.sheet-b .inp').first().fill('Кольчуга');
+  await done();
+
+  // ---- снаряжение ----
   await tab('Герой');
-  check('«Под рукой» на экране героя', await count('.blk-pinned .pinned-row') === 1);
-  await tap('.blk-pinned .step-b[aria-label="Меньше"]');
-  check('степпер «под рукой»: 1', (await txt('.blk-pinned .step-v')) === '1');
+  check('блока «Под рукой» нет', await count('.blk-pinned') === 0);
+  await tap('.add-block');
+  await tap('.type-row:has-text("Снаряжение")');
+  check('снаряжение: сразу название и слоты', (await txt('.sheet-h h2')) === 'Новое снаряжение');
+  await p.locator('.sheet-b .inp').first().fill('Броня');
+  await tap('.sheet .chip:has-text("Голова")');
+  await tap('.sheet .chip:has-text("Нагрудник")');
+  await p.locator('.sheet-b .inp-row .inp').fill('Хвост');
+  await p.keyboard.press('Enter'); await wait();
+  check('слоты из подсказок и свой', await count('.sheet .list-card .row') === 3, (await count('.sheet .list-card .row')) + '');
+  await done();
+  const gv = slot => txt(`.blk-gear .gear-row:has-text("${slot}") .gear-v`);
+  check('блок «Броня» с тремя слотами', (await txt('.blk-gear .blk-tb')) === 'Броня' && await count('.blk-gear .gear-row') === 3, await txt('.blk-gear .blk-tb'));
+  await tap('.blk-gear .gear-row:has-text("Голова") .row-main');
+  await p.locator('.sheet-b .inp').first().fill('Шлем стража');
+  await done();
+  check('слот «Голова»: Шлем стража', (await gv('Голова')) === 'Шлем стража', await gv('Голова'));
+  await tap('.blk-gear .gear-row:has-text("Нагрудник") .row-main');
+  await tap('.sheet .btn:has-text("Из сумки")');
+  await tap('.sheet .row-main:has-text("Кольчуга")');
+  await done();
+  check('из сумки: Нагрудник — Кольчуга', (await gv('Нагрудник')) === 'Кольчуга', await gv('Нагрудник'));
+  await tab('Сумка');
+  check('в сумке кольчуга «Надето»', await count('.row:has-text("Кольчуга") .badge:has-text("Надето")') === 1);
+  await tab('Герой');
 
   // ---- записи ----
   await tab('Записи');
@@ -195,27 +264,49 @@ const check = (name, cond, extra = '') => { all++; if (cond) ok++; console.log(`
   await p.keyboard.press('Escape'); await wait(350);
   check('пустая запись не сохраняется', await count('.note-card') === 1);
 
-  // ---- правка листа ----
+  // ---- правка листа: ничего не сдвигается ----
   await tab('Герой');
+  const hs = () => p.locator('.blk-cell').evaluateAll(cs => cs.map(c => Math.round(c.getBoundingClientRect().height)).join(','));
   await tap('[aria-label^="Правка листа"]');
   check('режим правки включён', await count('.topbar.editing') === 1);
+  await p.locator('.blk-cell:has(.blk-stats) [aria-label="Настроить блок"]').click(); await wait();
+  await tap('.sheet .toggle-row:has-text("Показывать заголовок")');
+  await done();
+  await tap('.topbar .btn.primary');
+  const h0 = await hs();
+  await tap('[aria-label^="Правка листа"]');
+  const h1 = await hs();
+  check('скрытый заголовок не появляется в правке', await count('.blk-stats .blk-h') === 0);
+  check('правка не меняет размер блоков', h0 === h1, h0 + ' / ' + h1);
+  await p.locator('.blk-cell:has(.blk-stats) [aria-label="Настроить блок"]').click(); await wait();
+  await tap('.sheet .toggle-row:has-text("Показывать заголовок")');
+  await done();
   await tap('.tile-edit .icon-btn.danger');
   check('плитка удалена в правке', await count('.tile') === 0);
   await undo();
   check('«Отменить» вернул плитку', await count('.tile') === 1);
-  const firstBlock = await p.locator('.blk .blk-title-in').first().evaluate(x => x.value || x.placeholder);
-  const g = p.locator('.blk .blk-h .grip').nth(1);
+  const blkTitles = () => p.locator('.blk .blk-tb').allTextContents();
+  const t0 = await blkTitles();
+  // тащим «Шкалы» (3-й блок) так, чтобы их середина встала на середину «Характеристик» (2-й, после шапки)
+  const g = p.locator('.blk-cell').nth(2).locator('.blk-tools .grip');
+  await g.scrollIntoViewIfNeeded();
   const gb = await g.boundingBox();
-  const fb = await p.locator('.blk').first().boundingBox();
+  const tb = await p.locator('.blk-cell').nth(2).boundingBox();
+  const fb = await p.locator('.blk-cell').nth(1).boundingBox();
+  const dy = (fb.y + fb.height / 2) - (tb.y + tb.height / 2);
   await p.mouse.move(gb.x + gb.width / 2, gb.y + gb.height / 2);
   await p.mouse.down();
-  for (let i = 1; i <= 12; i++) await p.mouse.move(gb.x + gb.width / 2, gb.y - (gb.y - fb.y + 20) * i / 12);
+  for (let i = 1; i <= 12; i++) await p.mouse.move(gb.x + gb.width / 2, gb.y + gb.height / 2 + dy * i / 12);
+  await wait(250);
+  const moved = await p.locator('.blk-cell').nth(1).evaluate(c => c.style.transform);
+  check('при перетаскивании сосед отъезжает', /translate/.test(moved), moved || 'нет сдвига');
   await p.mouse.up();
-  await wait(350);
-  const titles = await p.locator('.blk .blk-title-in').evaluateAll(xs => xs.map(x => x.value || x.placeholder));
-  check('перетаскивание блока вверх', titles[0] !== firstBlock && titles[1] === firstBlock, titles.join(' | '));
+  await wait(400);
+  const t1 = await blkTitles();
+  check('перетаскивание блока вверх', t1[0] === t0[1] && t1[1] === t0[0], t0.join(' | ') + ' → ' + t1.join(' | '));
+  check('шапка осталась первой', await p.locator('.blk-cell').first().locator('.blk-head').count() === 1);
   // ---- блоки-виджеты: уголок ----
-  const cell0 = p.locator('.blk-cell').first();
+  const cell0 = p.locator('.blk-cell:has(.blk-stats)').first();
   const span = async () => cell0.evaluate(c => getComputedStyle(c).gridColumnStart + " " + getComputedStyle(c).gridRowStart + (c.classList.contains('fixed') ? ' fixed' : ''));
   const drag = async (dx, dy) => {
     const r = await cell0.locator('.blk-rs').boundingBox();
@@ -244,18 +335,18 @@ const check = (name, cond, extra = '') => { all++; if (cond) ok++; console.log(`
   await cfg(trCell, '⅓');
   check('шкалы в узком блоке сами стали кольцами', await count('.blk-tracks .ring-box') >= 2 && await count('.blk-tracks .trk') === 0);
   await cfg(trCell, 'Вся', 'Тонкие');
-  check('вид «Тонкие» закреплён: без кнопок урона', await count('.blk-tracks .tracks.slim') === 1 && await count('.blk-tracks .trk-acts') === 0);
+  check('вид «Тонкие» закреплён, «−»/«+» на месте', await count('.blk-tracks .tracks.slim') === 1 && await count('.blk-tracks .trk-pm') === 2);
   await cfg(trCell, 'Числа');
   check('вид «Числа»', await count('.blk-tracks .minis.num .mini') >= 2);
   await cfg(trCell, 'Авто');
-  check('«Авто» во всю ширину — полные полосы', await count('.blk-tracks .trk-acts') === 0 && await count('.blk-tracks .trk') >= 2);
+  check('«Авто» во всю ширину — полные полосы', await count('.blk-tracks .tracks:not(.slim)') === 1 && await count('.blk-tracks .trk') >= 2);
   const cdCell = p.locator('.blk-cell:has(.blk-conds)').first();
   await cfg(cdCell, 'Счётчик');
   check('состояния счётчиком', (await txt('.cond-count b')) === '1');
   await cfg(cdCell, 'Авто');
 
   // ---- перенос шкалы в отдельный блок и обратно ----
-  const trTitle = await trCell.locator('.blk-title-in').inputValue();
+  const trTitle = await trCell.locator('.blk-tb').textContent();
   await tap('.blk-tracks .trk-pips .trk-label');
   check('в настройке шкалы есть выбор блока', await count('.sheet .chip:has-text("Отдельный блок")') === 1);
   await tap('.sheet .chip:has-text("Отдельный блок")');
@@ -378,6 +469,87 @@ const check = (name, cond, extra = '') => { all++; if (cond) ok++; console.log(`
   await swipe('.pane-in', 8, 420, 200, 420);
   check('от самого края не листает (жест «Назад»)', await onTab() === 'Записи');
   await tab('Герой');
+
+  // ---- 1.1: возможности по желанию ----
+  // свернуть блок касанием заголовка
+  await tap('.blk-cell:has(.blk-conds) .blk-tb');
+  check('блок сворачивается касанием заголовка', await count('.blk-cell.folded .blk-conds') === 1 && await count('.blk-conds .cond') === 0);
+  await tap('.blk-cell.folded .blk-act');
+  check('и разворачивается обратно', await count('.blk-cell.folded') === 0 && await count('.blk-conds .cond:not(.add)') === 1);
+  // шапка: что рядом, убрать и вернуть
+  await tap('[aria-label^="Правка листа"]');
+  await p.locator('.blk-cell:has(.blk-head) [aria-label="Настроить блок"]').click(); await wait();
+  await tap('.sheet .chip:text-is("Состояния")');
+  await done();
+  const span0 = i => p.locator('.blk-cell').nth(i).evaluate(c => getComputedStyle(c).gridColumnStart);
+  check('рядом с шапкой — «Состояния»', (await span0(0)) === 'span 8' && await p.locator('.blk-cell').nth(1).locator('.blk-conds').count() === 1 && (await span0(1)) === 'span 4', (await span0(0)) + ' ' + (await span0(1)));
+  await tap('.blk-cell:has(.blk-head) [aria-label="Убрать шапку"]');
+  check('шапку можно убрать', await count('.blk-head') === 0 && (await txt('.toast-t')).includes('Шапка убрана'));
+  await undo();
+  check('и вернуть', await count('.blk-head') === 1);
+  await tap('.topbar .btn.primary');
+  // генератор имён
+  await tap('.hero-head');
+  await tap('.name-gen');
+  check('генератор имён: 8 вариантов', await count('.name-pick') === 8, (await count('.name-pick')) + '');
+  const nm = await txt('.name-pick');
+  await tap('.name-pick');
+  check('имя взято из генератора', (await p.locator('.inp-name').inputValue()) === nm, nm);
+  await tap('.sw.c-teal');
+  check('цвет героя меняет золото листа', await p.evaluate(() => document.documentElement.dataset.accent) === 'teal');
+  await tap('.sw.c-gold');
+  await done();
+  // «За столом»
+  await tap('[aria-label="Меню"]');
+  await tap('.menu-row:has-text("За столом")'); await wait(400);
+  check('«За столом»: шкалы крупно поверх листа', await count('.glance .trk-health .trk-pm') === 2);
+  await p.goBack(); await wait(350);
+  check('«Назад» закрывает «За столом»', await count('.glance') === 0);
+  // лист текстом
+  await tap('[aria-label="Меню"]');
+  await tap('.menu-row:has-text("Лист текстом")');
+  check('лист текстом: имя и шкалы', /Здоровье/.test(await p.locator('.as-text').inputValue()));
+  await p.keyboard.press('Escape'); await wait(350);
+  // вставить списком
+  const tiles0 = await count('.blk-stats .tile');
+  await tap('[aria-label="Меню"]');
+  await tap('.menu-row:has-text("Вставить списком")');
+  await p.locator('.sheet-b textarea').fill('Мудрость 15\nХаризма 8');
+  await wait();
+  check('вставка: предпросмотр 2 строк', await count('.paste-prev .pp-r') === 2);
+  await done();
+  check('вставка: 2 плитки добавлены', (await count('.blk-stats .tile')) === tiles0 + 2, tiles0 + ' → ' + await count('.blk-stats .tile'));
+  // свои вкладки
+  await tap('[aria-label="Меню"]');
+  await tap('.menu-row:has-text("Вкладки")');
+  await p.locator('.sheet-b .inp-row .inp').fill('Заклинания');
+  await tap('.sheet-b .inp-row .btn');
+  await tap('.tab-row:has(input[placeholder="Сумка"]) [aria-label="Скрыть вкладку"]');
+  await done();
+  const tabs = await p.locator('.tabbar .tab').allTextContents();
+  check('своя вкладка есть, «Сумка» скрыта', tabs.includes('Заклинания') && !tabs.includes('Сумка') && tabs.length === 4, tabs.join(','));
+  await tab('Заклинания');
+  check('своя вкладка — список как «Навыки»', (await txt('.empty-t')).length > 0 && await count('.empty .btn.primary') === 1);
+  await tab('Герой');
+  // галочки в записях
+  await tab('Записи');
+  await tap('.add-block.top');
+  await p.locator('.inp-title').fill('Покупки');
+  await p.locator('.sheet-b textarea').fill('[ ] Стрелы\n[ ] Верёвка');
+  await done();
+  check('пункты-галочки в записи', await count('.note-card:has-text("Покупки") .nx-box') === 2);
+  await tap('.note-card:has-text("Покупки") .nx-box >> nth=0');
+  check('галочка ставится прямо в списке', (await p.locator('.note-card:has-text("Покупки") .nx-box').first().getAttribute('aria-checked')) === 'true' && await count('.sheet') === 0);
+  await tab('Герой');
+  // кнопки отмены сверху — по желанию
+  await tap('[aria-label="Меню"]');
+  await tap('.toggle-row:has-text("Отмена и возврат сверху")');
+  await p.keyboard.press('Escape'); await wait(350);
+  check('отмена и возврат в верхней строке', await count('.topbar .tb-undo') === 2);
+  await tap('.topbar .tb-undo >> nth=0');
+  check('↶ сверху отменяет последнее (галочку)', (await txt('.toast-t')).startsWith('Отменено'), await txt('.toast-t'));
+  const ow = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+  check('верхняя строка не вылезает за край', ow <= 0, ow + ' px');
 
   // ---- без интернета ----
   if (BROWSER === 'chromium') {

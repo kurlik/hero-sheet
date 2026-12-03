@@ -6,14 +6,15 @@ const K_INDEX = 'lh:index';
 const K_HERO = 'lh:hero:';
 const FILE_APP = 'hero-sheet';
 
-const DEFAULT_SETTINGS = { theme: 'dark', scale: 1, wake: false, vib: true };
+// undoBar — ↶ ↷ в верхней строке; dense — плотная укладка блоков; compact — плотнее отступы; kpPlus — «+» на цифровой панели
+const DEFAULT_SETTINGS = { theme: 'dark', scale: 1, wake: false, vib: true, undoBar: false, dense: false, compact: false, kpPlus: false };
 
 export const S = {
   index: { v: 1, order: [], active: null, settings: { ...DEFAULT_SETTINGS }, backup: 0, persist: null },
   heroes: {},
   ui: {
-    tab: 'hero', edit: false, sheet: null, toast: null, search: { skills: '', bag: '' },
-    storageError: false, wide: false, xwide: false, standalone: false, installEvt: null, update: null,
+    tab: 'hero', edit: false, sheet: null, toast: null, search: { skills: '', bag: '', notes: '' },
+    storageError: false, wide: false, xwide: false, standalone: false, installEvt: null, update: null, glance: false,
   },
 };
 
@@ -81,31 +82,107 @@ export function touchIndex() { indexDirty = true; scheduleSave(); emit(); }
 export const hero = () => S.heroes[S.index.active] || null;
 export const settings = () => S.index.settings;
 
-// Любая правка героя идёт через change(): сохраняет, перерисовывает и по желанию даёт «Отменить».
-let lastSnap = null;
+// Любая правка героя идёт через change(): сохраняет, перерисовывает и пишет шаг для «Отменить».
+// undoText — правка заметная (удаление, урон): сразу всплывашка с «Отменить».
 export function change(fn, undoText) {
   const h = hero();
   if (!h) return;
-  const snap = undoText ? JSON.stringify(h) : null;
+  const json = held ? null : JSON.stringify(h);
   const before = watch(h);
   fn(h);
-  journal(h, before, watch(h));
+  const after = watch(h);
+  journal(h, before, after);
+  if (json !== null) record(h, json, undoText || describe(before, after), !!undoText);
   h.updated = Date.now();
   dirty.add(h.id);
   scheduleSave();
-  if (undoText) {
-    lastSnap = { id: h.id, json: snap };
-    toast(undoText, 'Отменить', () => undoLast());
-  }
+  if (undoText) toast(undoText, 'Отменить', () => undo());
   emit();
   askPersist();
 }
-// Снимок для «Отменить» у долгих действий (перетаскивание уголка): снять до, предложить после
-export const snapshot = () => { const h = hero(); return h ? { id: h.id, json: JSON.stringify(h) } : null; };
+
+// ---------- отмена и возврат ----------
+// У каждого героя свои шаги: past — снимки «до», future — для «Вернуть». Живут, пока открыто приложение.
+// Мелкие правки подряд сливаются в один шаг: буквы в одном поле, нажатия чаще чем раз в 0,9 с.
+const HIST_MAX = 50, MERGE_MS = 900;
+const hist = {};
+let lastRec = null;   // { id, t, el, named } — последняя записанная правка
+let held = null;      // снимок долгого действия (уголок блока): правки внутри него одним шагом
+const steps = id => hist[id] || (hist[id] = { past: [], future: [] });
+function record(h, json, text, named) {
+  if (JSON.stringify(h) === json) return;
+  const st = steps(h.id), now = Date.now();
+  const el = document.activeElement;
+  const typing = !!el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA') && !el.classList.contains('kb-primer');
+  const prev = st.past[st.past.length - 1];
+  const merge = !named && prev && lastRec && lastRec.id === h.id && !lastRec.named
+    && (typing ? lastRec.el === el : !lastRec.el && now - lastRec.t < MERGE_MS);
+  if (merge) { if (text) prev.text = prev.text && prev.text.split(': ')[0] === text.split(': ')[0] ? mergeText(prev.text, text) : prev.text || text; }
+  else {
+    st.past.push({ json, text, t: now });
+    if (st.past.length > HIST_MAX) st.past.shift();
+  }
+  st.future = [];
+  lastRec = { id: h.id, t: now, el: typing ? el : null, named };
+}
+// «Здоровье: 30 → 29» и «Здоровье: 29 → 27» → «Здоровье: 30 → 27»
+function mergeText(a, b) {
+  const ma = a.match(/^(.*): (.*) → (.*)$/), mb = b.match(/^(.*): (.*) → (.*)$/);
+  return ma && mb && ma[1] === mb[1] ? `${ma[1]}: ${ma[2]} → ${mb[3]}` : b;
+}
+function describe(a, b) {
+  for (const [k, [x, v]] of b) {
+    const o = a.get(k);
+    if (o && v !== null && o[1] !== v) return `${x}: ${o[1]} → ${v}`;
+  }
+  return '';
+}
+function restore(id, json) {
+  S.heroes[id] = normalizeHero(JSON.parse(json));
+  dirty.add(id);
+  scheduleSave();
+  lastRec = null;
+  emit();
+}
+export function undo() {
+  const h = hero();
+  const st = h && hist[h.id];
+  const step = st && st.past.pop();
+  if (!step) return;
+  st.future.push({ json: JSON.stringify(h), text: step.text, t: Date.now() });
+  restore(h.id, step.json);
+  buzz(10);
+  toast(step.text ? `Отменено: ${step.text}` : 'Отменено', 'Вернуть', () => redo());
+}
+export function redo() {
+  const h = hero();
+  const st = h && hist[h.id];
+  const step = st && st.future.pop();
+  if (!step) return;
+  st.past.push({ json: JSON.stringify(h), text: step.text, t: Date.now() });
+  restore(h.id, step.json);
+  buzz(10);
+  toast(step.text ? `Возвращено: ${step.text}` : 'Возвращено', 'Отменить', () => undo());
+}
+// Что отменится и что вернётся (для ☰ и верхней строки)
+export function undoInfo() {
+  const h = hero();
+  const st = h && hist[h.id];
+  const p = st && st.past[st.past.length - 1], f = st && st.future[st.future.length - 1];
+  return { undo: p ? p.text || 'последняя правка' : null, redo: f ? f.text || 'отменённое' : null, n: st ? st.past.length : 0 };
+}
+// Долгое действие (тянешь уголок): снять до, записать одним шагом после
+export const snapshot = () => { const h = hero(); if (!h) return null; held = { id: h.id, json: JSON.stringify(h) }; return held; };
 export function offerUndo(snap, text) {
-  if (!snap) return;
-  lastSnap = snap;
-  toast(text, 'Отменить', () => undoLast());
+  if (held === snap) held = null;
+  const h = snap && S.heroes[snap.id];
+  if (!h || JSON.stringify(h) === snap.json) return;
+  const st = steps(snap.id);
+  st.past.push({ json: snap.json, text, t: Date.now() });
+  if (st.past.length > HIST_MAX) st.past.shift();
+  st.future = [];
+  lastRec = { id: snap.id, t: Date.now(), el: null, named: true };
+  toast(text, 'Отменить', () => undo());
 }
 
 // ---------- журнал ----------
@@ -121,6 +198,7 @@ function watch(h) {
     });
     if (b.type === 'stats') b.items.forEach(x => m.set('s' + x.id, [x.name || 'Характеристика', statView(x).big]));
     if (b.type === 'conds') b.items.forEach(c => m.set('c' + c.id, [c.name, null]));
+    if (b.type === 'gear') b.items.forEach(x => m.set('g' + x.id, [x.name || 'Слот', x.value.trim() || '—']));
   });
   h.bag.money.forEach(x => m.set('m' + x.id, [x.name || 'Деньги', String(x.value)]));
   h.bag.groups.forEach(g => g.items.forEach(it => m.set('i' + it.id, [it.name || 'Предмет', '×' + it.qty])));
@@ -147,16 +225,6 @@ function journal(h, a, b) {
   });
   a.forEach(([x, v], k) => { if (v === null && !b.has(k)) put(k, 'Снято: ' + x, null, null); });
   if (log.length > 300) log.splice(0, log.length - 300);
-}
-
-function undoLast() {
-  if (!lastSnap || !S.heroes[lastSnap.id]) return;
-  S.heroes[lastSnap.id] = normalizeHero(JSON.parse(lastSnap.json));
-  dirty.add(lastSnap.id);
-  lastSnap = null;
-  scheduleSave();
-  hideToast();
-  emit();
 }
 
 export function setSetting(k, v) { S.index.settings[k] = v; touchIndex(); window.dispatchEvent(new Event('lh-settings')); }
@@ -296,18 +364,32 @@ export function closeSheet() {
   const n = S.ui.sheet.stack.length;
   closing = true;
   S.ui.sheet = null;
+  closedNow();
   emit();
   try { history.go(-n); } catch (e) { closing = false; }
 }
 function popLocal() {
   const sh = S.ui.sheet;
   if (!sh) return;
-  if (sh.stack.length > 1) sh.stack.pop(); else S.ui.sheet = null;
+  if (sh.stack.length > 1) sh.stack.pop(); else { S.ui.sheet = null; closedNow(); }
   emit();
+}
+// Сделать после того, как шторка закроется (например, прокрутить к новому блоку:
+// пока открыта клавиатура, прокрутка страницы сдвигает шторку под неё)
+let onClosed = [];
+export function whenClosed(fn) {
+  if (!S.ui.sheet) { setTimeout(fn, 0); return; }
+  onClosed.push(fn);
+}
+function closedNow() {
+  const q = onClosed;
+  onClosed = [];
+  if (q.length) setTimeout(() => q.forEach(f => { try { f(); } catch (e) { /* ничего */ } }), 280);
 }
 window.addEventListener('popstate', () => {
   if (closing) { closing = false; return; }
   if (S.ui.sheet) { popLocal(); return; }
+  if (S.ui.glance) { S.ui.glance = false; emit(); return; }
   if (S.ui.edit) { S.ui.edit = false; emit(); }
 });
 export function sheetTop() { const sh = S.ui.sheet; return sh ? sh.stack[sh.stack.length - 1] : null; }

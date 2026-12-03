@@ -1,13 +1,16 @@
-// Экран «Герой»: шапка, блоки (характеристики, шкалы, состояния, под рукой, заметки) и их шторки.
-import { html, useState, useRef, useEffect, useLayoutEffect } from './vendor/preact-htm.js';
-import { S, hero, change, openSheet, pushPage, closeSheet, buzz, toast, snapshot, offerUndo } from './store.js';
+// Экран «Герой»: блоки (шапка, характеристики, шкалы, состояния, снаряжение, заметки) и их шторки.
+import { html, useState, useRef, useEffect, useLayoutEffect, useMemo } from './vendor/preact-htm.js';
+import { S, hero, change, openSheet, pushPage, backPage, closeSheet, buzz, toast, snapshot, offerUndo, settings, whenClosed } from './store.js';
 import {
-  Icon, Frame, Field, AutoText, Segmented, Stepper, Keypad, Empty, Grip, Toggle, moveIn, registerSheet, primeKeyboard, useAutoFocus,
+  Icon, Frame, Field, AutoText, Segmented, Stepper, HoldBtn, Keypad, Empty, Grip, Toggle, moveIn, registerSheet, primeKeyboard, useAutoFocus,
+  remPx, useWidth, tileCols,
 } from './ui.js';
 import {
-  uid, BLOCK_TYPES, TRACK_KINDS, COLORS, newBlock, newTrack, newStat, stepValue, pretty, dndMod, hasNumber, applyTrack,
+  uid, BLOCK_TYPES, TRACK_KINDS, COLORS, newBlock, newTrack, newStat, stepValue, hasPlus, nextPlus, pretty, dndMod, hasNumber, applyTrack,
   RACES, CLASSES, portraitSrc, portraitUrl, GRID, clampW, clampH, levelField, statView, BLOCK_VIEWS,
 } from './model.js';
+import { GearBody, addSlot } from './gear.js';
+import { nameIdeas, NAME_STYLES, guessStyle, guessSex } from './names.js';
 
 const findBlock = (h, bid) => h.blocks.find(b => b.id === bid);
 const findIn = (h, bid, iid) => { const b = findBlock(h, bid); return b && b.items ? b.items.find(x => x.id === iid) : null; };
@@ -31,17 +34,44 @@ export function Portrait({ h, size = 'm', onClick }) {
 }
 
 // ---------- экран ----------
-const resetLayout = () => change(hh => hh.blocks.forEach(b => { b.w = GRID.cols; b.h = 0; b.view = 'auto'; b.bare = false; }), 'Раскладка сброшена: все блоки во всю ширину');
+const resetLayout = () => change(hh => hh.blocks.forEach(b => { b.w = GRID.cols; b.h = 0; b.view = 'auto'; if (b.type !== 'head') b.bare = false; b.fold = false; }), 'Раскладка сброшена: все блоки во всю ширину');
+// Прокрутить к блоку, когда шторка закроется (с открытой клавиатурой прокрутка сдвигает шторку)
+export const scrollToBlock = bid => whenClosed(() => {
+  const el = document.querySelector(`[data-bid="${bid}"]`);
+  if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+});
 export function HeroPane() {
   const h = hero();
   const edit = S.ui.edit;
-  const openProfile = () => openSheet('profile');
-  const lvl = levelField(h);
+  const content = h.blocks.some(b => b.type !== 'head');
   return html`
     <div class="pane-in hero-pane">
-      <button class="hero-head" onClick=${openProfile} aria-label="Профиль героя">
+      ${h.blocks.length ? html`
+        <div class=${'blocks' + (settings().dense ? ' dense' : '')}>
+          ${h.blocks.map(b => html`<${Block} key=${b.id} b=${b} edit=${edit} />`)}
+        </div>` : null}
+      ${!content ? html`
+        <${Empty} icon="layers" title="Лист пока пуст"
+          text="Собери его под своего героя: добавь блоки, а в них — свои характеристики, шкалы и заметки. Всё можно переименовать, переставить и удалить." >
+          <button class="btn primary" onClick=${() => openSheet('block-add')}><${Icon} n="plus" /> Добавить блок</button>
+        <//>` : html`
+        <button class="add-block" onClick=${() => openSheet('block-add')}><${Icon} n="plus" /> Добавить блок</button>
+        ${edit ? html`<button class="reset-layout" onClick=${resetLayout}><${Icon} n="rotate-ccw" /> Сбросить раскладку</button>` : null}`}
+    </div>`;
+}
+
+// Шапка героя — тоже блок: ширина, вид, рядом можно поставить любой блок (или ничего)
+function HeadBody({ b }) {
+  const h = hero();
+  const ref = useRef(null);
+  const view = useView(b, ref);
+  const lvl = levelField(h);
+  const small = view === 'compact';
+  return html`
+    <div class="vw" ref=${ref}>
+      <button class=${'hero-head' + (small ? ' compact' : '')} onClick=${() => openSheet('profile')} aria-label="Профиль героя">
         <span class="pt-wrap">
-          <${Portrait} h=${h} size="l" />
+          <${Portrait} h=${h} size=${small ? 'm' : 'l'} />
           ${lvl ? html`<span class="pt-lvl" aria-label=${'Уровень ' + lvl.v.trim()}>${lvl.v.trim()}</span>` : null}
         </span>
         <div class="hero-id">
@@ -50,21 +80,10 @@ export function HeroPane() {
         </div>
         <${Icon} n="chevron-right" cls="hero-go" />
       </button>
-      ${h.blocks.length === 0 ? html`
-        <${Empty} icon="layers" title="Лист пока пуст"
-          text="Собери его под своего героя: добавь блоки, а в них — свои характеристики, шкалы и заметки. Всё можно переименовать, переставить и удалить." >
-          <button class="btn primary" onClick=${() => openSheet('block-add')}><${Icon} n="plus" /> Добавить блок</button>
-        <//>` : html`
-        <div class="blocks">
-          ${h.blocks.map((b, i) => html`<${Block} key=${b.id} b=${b} i=${i} edit=${edit} />`)}
-        </div>
-        <button class="add-block" onClick=${() => openSheet('block-add')}><${Icon} n="plus" /> Добавить блок</button>
-        ${edit ? html`<button class="reset-layout" onClick=${resetLayout}><${Icon} n="rotate-ccw" /> Сбросить раскладку</button>` : null}`}
     </div>`;
 }
 
 const ROW_REM = 0.5, PAD_REM = 1.25;   // ряд сетки и отступ под блоком (входит в его высоту)
-const remPx = () => parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
 const WIDTH_NAME = { 12: 'Вся ширина', 9: '¾ ширины', 8: '⅔ ширины', 6: '½ ширины', 4: '⅓ ширины' };
 const sizeText = b => `${WIDTH_NAME[b.w] || b.w + '/12 ширины'} · ${b.h > 0 ? 'своя высота' : 'высота по содержимому'}`;
 
@@ -83,7 +102,7 @@ function resizeStart(e, bid, setRs) {
   const b0 = findBlock(hero(), bid);
   const h0 = b0.h;
   const x0 = e.clientX, y0 = e.clientY, s0 = window.scrollY;
-  const snap = snapshot(), was = b0.w + ':' + b0.h;
+  const snap = snapshot();
   let lx = x0, ly = y0, live = true, raf = 0;
   buzz(10);
   setRs(sizeText(b0));
@@ -116,29 +135,32 @@ function resizeStart(e, bid, setRs) {
     handle.removeEventListener('pointerup', end);
     handle.removeEventListener('pointercancel', end);
     setRs(null);
-    const bb = findBlock(hero(), bid);
-    if (bb && bb.w + ':' + bb.h !== was) offerUndo(snap, 'Размер блока изменён');
+    offerUndo(snap, 'Размер блока изменён');
   };
   handle.addEventListener('pointermove', move);
   handle.addEventListener('pointerup', end);
   handle.addEventListener('pointercancel', end);
 }
 
+// Блок. Режим правки ничего не сдвигает: рамка, ручка и кнопки лежат поверх, размер тот же, что без правки.
 function Block({ b, edit }) {
-  const h = hero();
   const T = BLOCK_TYPES[b.type];
   const secRef = useRef(null);
   const bodyRef = useRef(null);
   const [autoRows, setAutoRows] = useState(0);
   const [rs, setRs] = useState(null);
-  const fixed = b.h > 0;
+  const isHead = b.type === 'head';
+  const bare = isHead || b.bare;
+  const folded = b.fold && !bare;
+  const fixed = b.h > 0 && !folded;
   // Высота по содержимому: меряем блок и занимаем столько рядов сетки, сколько нужно
   useLayoutEffect(() => {
     const el = secRef.current;
     if (!el || fixed) return;
     const measure = () => {
       const rem = remPx();
-      const n = Math.max(1, Math.ceil((el.offsetHeight + rem * PAD_REM) / (rem * ROW_REM) - 0.01));
+      const pad = parseFloat(getComputedStyle(el.parentElement).paddingBottom) || rem * PAD_REM;   // «Компактно» — отступ меньше
+      const n = Math.max(1, Math.ceil((el.offsetHeight + pad) / (rem * ROW_REM) - 0.01));
       setAutoRows(a => (a === n ? a : n));
     };
     measure();
@@ -147,7 +169,7 @@ function Block({ b, edit }) {
     const ro = new ResizeObserver(() => { cancelAnimationFrame(raf); raf = requestAnimationFrame(measure); });
     ro.observe(el);
     return () => { cancelAnimationFrame(raf); ro.disconnect(); };
-  }, [fixed, edit]);
+  }, [fixed, folded, settings().compact]);
   // Своя высота: что не влезло, листается внутри; снизу тень, пока есть что листать
   useLayoutEffect(() => {
     const el = bodyRef.current;
@@ -163,66 +185,79 @@ function Block({ b, edit }) {
     if (ro) { ro.observe(el); if (el.firstElementChild) ro.observe(el.firstElementChild); }
     return () => { cancelAnimationFrame(raf); el.removeEventListener('scroll', upd); if (ro) ro.disconnect(); };
   });
+  const title = b.title || T.title;
   const onDropBlock = (from, to) => change(hh => moveIn(hh.blocks, from, to), 'Блок перемещён');
-  const del = () => change(hh => { hh.blocks = hh.blocks.filter(x => x.id !== b.id); }, `Блок «${b.title || T.title}» удалён`);
+  const del = () => change(hh => { hh.blocks = hh.blocks.filter(x => x.id !== b.id); }, isHead ? 'Шапка убрана. Вернуть: «Добавить блок» → «Шапка»' : `Блок «${title}» удалён`);
+  const fold = () => { buzz(); change(hh => { const x = findBlock(hh, b.id); x.fold = !x.fold; }); };
   let action = null;
-  if (!edit) {
-    if (b.type === 'stats') action = html`<button class="blk-act" aria-label="Добавить характеристику" onClick=${() => addStat(b.id)}><${Icon} n="plus" /></button>`;
-    if (b.type === 'tracks') action = html`<button class="blk-act" aria-label="Добавить шкалу" onClick=${() => addTrack(b.id)}><${Icon} n="plus" /></button>`;
-    if (b.type === 'conds') action = html`<button class="blk-act" aria-label="Добавить состояние" onClick=${() => { primeKeyboard(); openSheet('cond-add', { bid: b.id }); }}><${Icon} n="plus" /></button>`;
-    if (b.type === 'note') action = html`<button class="blk-act" aria-label="Изменить заметку" onClick=${() => { primeKeyboard(); openSheet('note-block', { bid: b.id }); }}><${Icon} n="pencil" /></button>`;
-  }
-  // «Под рукой» без предметов вне правки не показываем
-  const pinned = b.type === 'pinned' ? pinnedItems(h) : null;
-  if (b.type === 'pinned' && !edit && pinned.length === 0) return html`<div data-dg class="blk-hidden"></div>`;
+  if (b.type === 'stats') action = html`<button class="blk-act" aria-label="Добавить характеристику" onClick=${() => addStat(b.id)}><${Icon} n="plus" /></button>`;
+  if (b.type === 'tracks') action = html`<button class="blk-act" aria-label="Добавить шкалу" onClick=${() => addTrack(b.id)}><${Icon} n="plus" /></button>`;
+  if (b.type === 'conds') action = html`<button class="blk-act" aria-label="Добавить состояние" onClick=${() => { primeKeyboard(); openSheet('cond-add', { bid: b.id }); }}><${Icon} n="plus" /></button>`;
+  if (b.type === 'gear') action = html`<button class="blk-act" aria-label="Добавить слот" onClick=${() => addSlot(b.id)}><${Icon} n="plus" /></button>`;
+  if (b.type === 'note') action = html`<button class="blk-act" aria-label="Изменить заметку" onClick=${() => { primeKeyboard(); openSheet('note-block', { bid: b.id }); }}><${Icon} n="pencil" /></button>`;
+  const n = b.items ? b.items.length : 0;
   const rows = fixed ? b.h : autoRows || 12;
   return html`
-    <div class=${'blk-cell' + (fixed ? ' fixed' : '') + (rs ? ' resizing' : '')} data-dg data-bid=${b.id}
+    <div class=${'blk-cell' + (fixed ? ' fixed' : '') + (rs ? ' resizing' : '') + (folded ? ' folded' : '')} data-dg data-bid=${b.id}
       style=${`grid-column:span ${Math.min(b.w || GRID.cols, GRID.cols)};grid-row:span ${rows}`}>
-      <section class=${'blk blk-' + b.type + (b.bare && !edit ? ' bare' : '')} ref=${secRef}>
-        ${b.bare && !edit ? null : html`<header class=${'blk-h' + (edit ? ' ed' : '')}>
-          ${edit ? html`
-            <${Grip} onDrop=${onDropBlock} grid=${true} label="Перетащить блок" />
-            <input class="inp blk-title-in" value=${b.title} placeholder=${T.title} maxLength="60" aria-label="Название блока"
-              onInput=${e => change(hh => { findBlock(hh, b.id).title = e.currentTarget.value; })} />
-            <span class="blk-sp"></span>
-            <button class="icon-btn" aria-label="Настроить блок" onClick=${() => openSheet('block-cfg', { bid: b.id })}><${Icon} n="settings" /></button>
-            <button class="icon-btn danger" aria-label="Удалить блок" onClick=${del}><${Icon} n="trash-2" /></button>` : html`
-            <h3 class="blk-t">${b.title || T.title}</h3>
-            <span class="blk-line"></span>
-            ${action}`}
+      <section class=${'blk blk-' + b.type + (bare ? ' bare' : '')} ref=${secRef}>
+        ${bare ? null : html`
+        <header class="blk-h">
+          <h3 class="blk-t">
+            <button class="blk-tb" aria-expanded=${folded ? 'false' : 'true'} onClick=${edit ? () => openSheet('block-cfg', { bid: b.id, focus: 'title' }) : fold}
+              aria-label=${edit ? `Название блока «${title}»: изменить` : folded ? `Развернуть «${title}»` : `Свернуть «${title}»`}>${title}</button>
+          </h3>
+          ${folded && n ? html`<span class="blk-n">${n}</span>` : null}
+          <span class="blk-line"></span>
+          ${folded ? html`<button class="blk-act" aria-label=${'Развернуть «' + title + '»'} onClick=${fold}><${Icon} n="chevron-down" /></button>` : action}
         </header>`}
+        ${folded ? null : html`
         <div class="blk-b" ref=${bodyRef}>
+          ${isHead ? html`<${HeadBody} b=${b} />` : null}
           ${b.type === 'stats' ? html`<${StatsBody} b=${b} edit=${edit} />` : null}
           ${b.type === 'tracks' ? html`<${TracksBody} b=${b} edit=${edit} />` : null}
           ${b.type === 'conds' ? html`<${CondsBody} b=${b} edit=${edit} />` : null}
-          ${b.type === 'pinned' ? html`<${PinnedBody} b=${b} items=${pinned} edit=${edit} />` : null}
+          ${b.type === 'gear' ? html`<${GearBody} b=${b} edit=${edit} />` : null}
           ${b.type === 'note' ? html`<${NoteBody} b=${b} />` : null}
-        </div>
+        </div>`}
       </section>
-      ${edit ? html`<button class="blk-rs" aria-label="Изменить размер блока" onPointerDown=${e => resizeStart(e, b.id, setRs)}
-        onClick=${e => e.stopPropagation()} onContextMenu=${e => e.preventDefault()}><${Icon} n="move-diagonal-2" /></button>` : null}
+      ${edit ? html`
+        <div class="blk-tools">
+          <${Grip} onDrop=${onDropBlock} grid=${true} label="Перетащить блок" />
+          <button class="icon-btn sm" aria-label="Настроить блок" onClick=${() => openSheet('block-cfg', { bid: b.id })}><${Icon} n="settings" /></button>
+          <button class="icon-btn sm danger" aria-label=${isHead ? 'Убрать шапку' : 'Удалить блок'} onClick=${del}><${Icon} n="trash-2" /></button>
+        </div>
+        <button class="blk-rs" aria-label="Изменить размер блока" onPointerDown=${e => resizeStart(e, b.id, setRs)}
+          onClick=${e => e.stopPropagation()} onContextMenu=${e => e.preventDefault()}><${Icon} n="move-diagonal-2" /></button>` : null}
       ${rs ? html`<div class="blk-size">${rs}</div>` : null}
     </div>`;
 }
 
 // ---------- настройка блока (режим правки → шестерёнка) ----------
 const WIDTHS = [['4', '⅓'], ['6', '½'], ['8', '⅔'], ['12', 'Вся']];
-function BlockCfg({ bid, depth }) {
+function BlockCfg({ bid, focus, depth }) {
   const h = hero();
   const b = h && findBlock(h, bid);
+  const titleRef = useRef(null);
+  useAutoFocus(titleRef, focus === 'title');
   if (!b) return html`<${Frame} title="Блок" depth=${depth}><${Empty} title="Блок удалён" /><//>`;
   const T = BLOCK_TYPES[b.type];
+  const isHead = b.type === 'head';
   const set = (k, v) => change(hh => { findBlock(hh, bid)[k] = v; });
   const views = BLOCK_VIEWS[b.type];
   const rowsNow = () => {
     const el = document.querySelector(`[data-bid="${bid}"]`);
     return el ? Math.round(el.getBoundingClientRect().height / (remPx() * ROW_REM)) : 24;
   };
-  const del = () => { change(hh => { hh.blocks = hh.blocks.filter(x => x.id !== bid); }, `Блок «${b.title || T.title}» удалён`); closeSheet(); };
+  const del = () => { change(hh => { hh.blocks = hh.blocks.filter(x => x.id !== bid); }, isHead ? 'Шапка убрана. Вернуть: «Добавить блок» → «Шапка»' : `Блок «${b.title || T.title}» удалён`); closeSheet(); };
   return html`
-    <${Frame} title=${b.title || T.title} sub="Настройка блока" depth=${depth}
-      foot=${html`<button class="btn ghost danger" onClick=${del}><${Icon} n="trash-2" /> Удалить</button><button class="btn primary grow" onClick=${() => closeSheet()}>Готово</button>`}>
+    <${Frame} title=${isHead ? 'Шапка' : (b.title || T.title)} sub="Настройка блока" depth=${depth}
+      foot=${html`<button class="btn ghost danger" onClick=${del}><${Icon} n="trash-2" /> ${isHead ? 'Убрать' : 'Удалить'}</button><button class="btn primary grow" onClick=${() => closeSheet()}>Готово</button>`}>
+      ${isHead ? null : html`
+        <${Field} label="Название">
+          <input ref=${titleRef} class="inp" value=${b.title} placeholder=${T.title} maxLength="60" enterkeyhint="done"
+            onInput=${e => set('title', e.currentTarget.value)} onKeyDown=${e => { if (e.key === 'Enter') e.currentTarget.blur(); }} />
+        <//>`}
       ${views ? html`
         <div class="field"><span class="field-l">Вид</span>
           <${Segmented} cls="seg-view" value=${b.view} options=${views} onChange=${v => set('view', v)} />
@@ -232,13 +267,45 @@ function BlockCfg({ bid, depth }) {
         <${Segmented} value=${String(b.w)} options=${WIDTHS} onChange=${v => set('w', +v)} />
         ${WIDTHS.some(([v]) => +v === b.w) ? null : html`<p class="field-note">Сейчас ${b.w} из 12 долей.</p>`}
       </div>
-      <div class="field"><span class="field-l">Высота</span>
-        <${Segmented} value=${b.h > 0 ? 'fixed' : 'auto'} options=${[['auto', 'По содержимому'], ['fixed', 'Своя']]}
-          onChange=${v => set('h', v === 'auto' ? 0 : clampH(b.h || rowsNow()))} />
-        <p class="field-note">Ширину и высоту удобно тянуть за уголок блока. Своя высота: что не влезло, листается внутри.</p>
-      </div>
-      <${Toggle} on=${!b.bare} label="Показывать заголовок" hint="Без заголовка блок выглядит как чистый виджет" onChange=${v => set('bare', !v)} />
+      ${isHead ? html`<${HeadSide} b=${b} />` : html`
+        <div class="field"><span class="field-l">Высота</span>
+          <${Segmented} value=${b.h > 0 ? 'fixed' : 'auto'} options=${[['auto', 'По содержимому'], ['fixed', 'Своя']]}
+            onChange=${v => set('h', v === 'auto' ? 0 : clampH(b.h || rowsNow()))} />
+          <p class="field-note">Ширину и высоту удобно тянуть за уголок блока. Своя высота: что не влезло, листается внутри.</p>
+        </div>
+        <${Toggle} on=${!b.bare} label="Показывать заголовок" hint="Без заголовка блок выглядит как чистый виджет" onChange=${v => set('bare', !v)} />
+        ${b.bare ? null : html`<${Toggle} on=${!!b.fold} label="Свёрнут" hint="Видно только заголовок. Свернуть и развернуть можно касанием заголовка" onChange=${v => set('fold', v)} />`}
+        ${b.type === 'conds' ? html`<${Toggle} on=${b.tap === 'open'} label="Касание метки открывает её"
+          hint=${b.tap === 'open' ? 'Можно поставить число (Истощение 2) и заметку. Снять — там же' : 'Сейчас касание сразу снимает метку'} onChange=${v => set('tap', v ? 'open' : '')} />` : null}`}
     <//>`;
+}
+// Что стоит рядом с шапкой: любой блок (переезжает вплотную) или ничего (шапка во всю ширину)
+function HeadSide({ b }) {
+  const h = hero();
+  const i = h.blocks.indexOf(findBlock(h, b.id));
+  const next = h.blocks[i + 1];
+  const cur = b.w < GRID.cols && next && next.w <= GRID.cols - b.w ? next.id : '';
+  const others = h.blocks.filter(x => x.type !== 'head');
+  const pick = id => {
+    buzz();
+    change(hh => {
+      const hd = findBlock(hh, b.id);
+      if (!id) { hd.w = GRID.cols; return; }
+      if (hd.w >= GRID.cols) hd.w = 8;
+      const x = findBlock(hh, id);
+      hh.blocks = hh.blocks.filter(z => z !== x);
+      hh.blocks.splice(hh.blocks.indexOf(hd) + 1, 0, x);
+      x.w = GRID.cols - hd.w;
+    }, id ? 'Блок встал рядом с шапкой' : 'Шапка во всю ширину');
+  };
+  return html`
+    <div class="field"><span class="field-l">Рядом с шапкой</span>
+      <div class="chips mt0">
+        <button class=${'chip' + (cur ? '' : ' on')} onClick=${() => pick('')}>Ничего</button>
+        ${others.map(x => html`<button key=${x.id} class=${'chip' + (cur === x.id ? ' on' : '')} onClick=${() => pick(x.id)}>${x.title || BLOCK_TYPES[x.type].title}</button>`)}
+      </div>
+      <p class="field-note">${others.length ? 'Выбранный блок встанет справа от шапки. Например, «Шкалы»: в узком месте они сами станут кольцами.' : 'Добавь блок, и его можно будет поставить рядом с шапкой.'}</p>
+    </div>`;
 }
 registerSheet('block-cfg', BlockCfg);
 
@@ -272,8 +339,8 @@ function BlockPick({ bid, iid }) {
   const go = to => {
     buzz();
     const nb = moveItem(bid, iid, to);
+    scrollToBlock(nb);
     closeSheet();
-    setTimeout(() => { const el = document.querySelector(`[data-bid="${nb}"]`); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' }); }, 320);
   };
   const T = BLOCK_TYPES[cur.type];
   return html`
@@ -287,26 +354,12 @@ function BlockPick({ bid, iid }) {
 }
 
 // ---------- характеристики ----------
-function useWidth(ref) {
-  const [w, setW] = useState(0);
-  useLayoutEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    setW(el.clientWidth);
-    if (!window.ResizeObserver) return;
-    let raf = 0;
-    const ro = new ResizeObserver(() => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => setW(el.clientWidth)); });
-    ro.observe(el);
-    return () => { cancelAnimationFrame(raf); ro.disconnect(); };
-  }, []);
-  return w;
-}
 // Вид блока «Авто»: от ширины (n — сколько записей)
 const AUTO_VIEW = {
   tracks: (w, r) => (w < r * 10.5 ? 'ring' : w < r * 17 ? 'slim' : 'full'),
   stats: (w, r, n) => (n > 1 && w < r * 9.5 ? 'rows' : 'tiles'),
   conds: (w, r) => (w < r * 9 ? 'count' : 'chips'),
-  pinned: (w, r) => (w < r * 15 ? 'short' : 'full'),
+  head: (w, r) => (w < r * 19 ? 'compact' : 'full'),
 };
 function useView(b, ref) {
   const w = useWidth(ref);
@@ -314,23 +367,34 @@ function useView(b, ref) {
   return AUTO_VIEW[b.type](w || 600, remPx(), b.items ? b.items.length : 0);
 }
 
-// Сколько плиток в ряд: плитка не уже 5,75rem (на телефоне выходит 3), не больше 6; в узком блоке хотя бы 2, если влезают
-export function tileCols(w, rem = 16) {
-  const c = Math.floor((w + 8) / (rem * 5.75 + 8));
-  return Math.max(c < 2 && w >= rem * 9.5 ? 2 : 1, Math.min(6, c));
-}
+export { tileCols };
 function addStat(bid) {
   const s = newStat();
   change(hh => findBlock(hh, bid).items.push(s));
   primeKeyboard();
   openSheet('stat', { bid, sid: s.id, isNew: true });
 }
-function StatsBody({ b, edit }) {
+// Подписи плиток без «…»: не влезла — шрифт мельче, потом «коротко» (если задано), потом в две строки
+// Подпись плитки целиком: чуть мельче → своё «коротко» (если задано) → в две строки с переносом
+function fitLabels(root) {
+  if (!root) return;
+  root.querySelectorAll('.tile-l').forEach(el => {
+    el.classList.remove('fit', 'use-short', 'wrap');
+    const over = () => el.scrollWidth > el.clientWidth + 1;
+    if (!over()) return;
+    el.classList.add('fit');
+    if (!over()) return;
+    if (el.querySelector('.l-short')) { el.classList.remove('fit'); el.classList.add('use-short'); if (over()) el.classList.add('fit'); return; }
+    el.classList.add('wrap');
+  });
+}
+export function StatsBody({ b, edit }) {
   const ref = useRef(null);
   const w = useWidth(ref);
   const n = b.items.length;
   const cols = tileCols(w || 320, remPx());
   const view = b.view && b.view !== 'auto' ? b.view : AUTO_VIEW.stats(w || 600, remPx(), n);
+  useLayoutEffect(() => { if (view !== 'rows') fitLabels(ref.current); });
   const onDrop = (from, to) => change(hh => moveIn(findBlock(hh, b.id).items, from, to));
   const rm = s => change(hh => { const bb = findBlock(hh, b.id); bb.items = bb.items.filter(x => x.id !== s.id); }, `«${s.name || 'Характеристика'}» удалена`);
   return html`
@@ -341,12 +405,11 @@ function StatsBody({ b, edit }) {
           const sv = statView(s);
           return html`
           <div class="srow-cell" data-dg key=${s.id}>
-            ${edit ? html`<${Grip} onDrop=${onDrop} />` : null}
             <button class="srow" onClick=${() => openSheet('stat', { bid: b.id, sid: s.id })}>
-              <span class="srow-n">${s.name || 'Без названия'}</span>
+              <span class="srow-n">${(w < remPx() * 8 && s.short) || s.name || 'Без названия'}</span>
               <span class="srow-v">${sv.big}${sv.small ? html`<small class="srow-p">${sv.sum ? sv.small : ' ' + sv.small}</small>` : null}</span>
             </button>
-            ${edit ? html`<button class="icon-btn danger sm" aria-label="Удалить" onClick=${() => rm(s)}><${Icon} n="x" /></button>` : null}
+            ${edit ? html`<div class="tile-edit row-edit"><${Grip} onDrop=${onDrop} /><button class="icon-btn danger sm" aria-label="Удалить" onClick=${() => rm(s)}><${Icon} n="x" /></button></div>` : null}
           </div>`;
         })}
       </div>` : html`
@@ -354,10 +417,11 @@ function StatsBody({ b, edit }) {
         ${b.items.map(s => {
           const sv = statView(s), v = sv.big;
           const sz = v.length <= 3 ? '' : v.length <= 5 ? ' mid' : ' small';
+          const name = s.name || 'Без названия';
           return html`
           <div class="tile-cell" data-dg key=${s.id}>
-            <button class="tile" onClick=${() => openSheet('stat', { bid: b.id, sid: s.id })}>
-              <span class=${'tile-l' + ((s.name || '').length > 9 ? ' long' : '')}>${s.name || 'Без названия'}</span>
+            <button class="tile" onClick=${() => openSheet('stat', { bid: b.id, sid: s.id })} aria-label=${name + ': ' + v}>
+              <span class="tile-l" title=${name}><span class="l-full">${name}</span>${s.short ? html`<span class="l-short">${s.short}</span>` : null}</span>
               <span class=${'tile-v' + sz}>${v}</span>
               ${sv.small ? html`<span class=${'tile-s' + (sv.sum ? ' sum' : '')}>${sv.small}</span>` : null}
             </button>
@@ -373,12 +437,14 @@ function StatSheet({ bid, sid, isNew, depth }) {
   const h = hero();
   const s = h && findIn(h, bid, sid);
   const nameRef = useRef(null);
+  const plusRef = useRef(null);   // «+» у значения: помним, каким оно было, пока шагаем через ноль
+  if (s && plusRef.current === null) plusRef.current = hasPlus(s.value);
   useAutoFocus(nameRef, !!isNew);
   useEffect(() => () => {
     // новая плитка без имени и без изменений — не оставляем мусор
     if (!isNew) return;
     const hh = hero(); const ss = hh && findIn(hh, bid, sid);
-    if (ss && !ss.name.trim() && ss.value === '10' && !ss.sub && !ss.note) change(x => { const bb = findBlock(x, bid); if (bb) bb.items = bb.items.filter(i => i.id !== sid); });
+    if (ss && !ss.name.trim() && ss.value === '10' && !ss.sub && !ss.note && !ss.short) change(x => { const bb = findBlock(x, bid); if (bb) bb.items = bb.items.filter(i => i.id !== sid); });
   }, []);
   if (!s) return html`<${Frame} title="Характеристика" depth=${depth}><${Empty} title="Уже удалено" /><//>`;
   const set = (k, v) => change(hh => { findIn(hh, bid, sid)[k] = v; });
@@ -387,13 +453,17 @@ function StatSheet({ bid, sid, isNew, depth }) {
   const del = () => { change(hh => { const bb = findBlock(hh, bid); bb.items = bb.items.filter(x => x.id !== sid); }, `«${s.name || 'Характеристика'}» удалена`); closeSheet(); };
   return html`
     <${Frame} title=${isNew ? 'Новая характеристика' : (s.name || 'Характеристика')} depth=${depth}
-      foot=${html`${!isNew ? html`<button class="btn ghost danger" onClick=${del}><${Icon} n="trash-2" /> Удалить</button>` : null}<button class="btn primary grow" onClick=${() => closeSheet()}>Готово</button>`}>
+      foot=${html`${!isNew ? html`<button class="btn ghost danger" onClick=${del}><${Icon} n="trash-2" /> Удалить</button>` : html`<button class="btn ghost" onClick=${() => addStat(bid)} disabled=${!s.name.trim()}><${Icon} n="plus" /> Ещё одну</button>`}<button class="btn primary grow" onClick=${() => closeSheet()}>Готово</button>`}>
       <${Field} label="Название">
-        <input ref=${nameRef} class="inp" value=${s.name} maxLength="40" placeholder="Например, Сила или КД" onInput=${e => set('name', e.currentTarget.value)} />
+        <div class="inp-row">
+          <input ref=${nameRef} class="inp" value=${s.name} maxLength="40" placeholder="Например, Сила или КД" enterkeyhint="next" onInput=${e => set('name', e.currentTarget.value)} />
+          <input class="inp inp-short" value=${s.short} maxLength="12" placeholder="Коротко" aria-label="Коротко: для узкой плитки" title="Коротко: показывается, когда полное не влезает" onInput=${e => set('short', e.currentTarget.value)} />
+        </div>
       <//>
       <div class="field"><span class="field-l">Значение</span>
-        <${Stepper} big value=${s.value} onStep=${d => set('value', stepValue(s.value, d))}>
-          <input class="inp step-in" value=${s.value} maxLength="20" inputmode="text" aria-label="Значение" onInput=${e => set('value', e.currentTarget.value)} />
+        <${Stepper} big value=${s.value} onStep=${d => set('value', stepValue(findIn(hero(), bid, sid).value, d, plusRef.current))}>
+          <input class="inp step-in" value=${s.value} maxLength="20" inputmode="text" aria-label="Значение"
+            onInput=${e => { plusRef.current = nextPlus(plusRef.current, e.currentTarget.value); set('value', e.currentTarget.value); }} />
         <//>
       </div>
       <${Field} label=${s.plus !== false ? 'Прибавка (раса, предмет, бонус)' : 'Пометка (модификатор, примечание)'}>
@@ -427,16 +497,16 @@ function restoreAll(bid) {
 const pct = (a, m) => (m > 0 ? Math.max(0, Math.min(100, (a / m) * 100)) : 0);
 const tName = t => t.name || TRACK_KINDS[t.kind].label;
 
-function TracksBody({ b, edit }) {
+export function TracksBody({ b, edit }) {
   const ref = useRef(null);
   const view = useView(b, ref);
   const onDrop = (from, to) => change(hh => moveIn(findBlock(hh, b.id).items, from, to));
   let inner;
   if (!b.items.length) inner = html`<button class="blk-empty" onClick=${() => addTrack(b.id)}><${Icon} n="plus" /> Добавить шкалу</button>`;
   else if (view === 'ring' || view === 'num') {
-    inner = html`<div class=${'minis ' + view}>${b.items.map(t => html`<${TrackMini} key=${t.id} t=${t} bid=${b.id} edit=${edit} ring=${view === 'ring'} />`)}</div>`;
+    inner = html`<div class=${'minis ' + view}>${b.items.map(t => html`<${TrackMini} key=${t.id} t=${t} bid=${b.id} edit=${edit} ring=${view === 'ring'} onDrop=${onDrop} />`)}</div>`;
   } else {
-    const spent = !edit && view === 'full' && b.items.some(t => t.max > 0 && t.kind !== 'counter' && (t.cur < t.max || t.temp));
+    const spent = view === 'full' && b.items.some(t => t.max > 0 && t.kind !== 'counter' && (t.cur < t.max || t.temp));
     inner = html`
       <div class=${'tracks' + (view === 'slim' ? ' slim' : '')}>
         ${b.items.map(t => html`<${Track} key=${t.id} t=${t} bid=${b.id} edit=${edit} onDrop=${onDrop} slim=${view === 'slim'} />`)}
@@ -461,19 +531,35 @@ function RingArcs({ t }) {
   const tf = t.kind === 'health' && t.temp > 0 ? Math.min(1 - f, t.temp / t.max) : 0;
   return html`${circ('ring-bg', `${RC} 0`)}${f > 0 ? circ('ring-f', `${RC * f} ${RC}`) : null}${tf > 0 ? circ('ring-t', `0 ${RC * f} ${RC * tf} ${RC}`) : null}`;
 }
-function TrackMini({ t, bid, edit, ring }) {
+const delTrack = (bid, t) => change(hh => { const bb = findBlock(hh, bid); bb.items = bb.items.filter(x => x.id !== t.id); }, `Шкала «${tName(t)}» удалена`);
+// Значки правки поверх угла: ручка и крестик (ничего не сдвигают)
+const EditBadges = ({ onDrop, grid, onDel, label, row }) => html`
+  <div class=${'tile-edit' + (row ? ' row-edit' : '')}><${Grip} onDrop=${onDrop} grid=${grid} /><button class="icon-btn danger sm" aria-label=${label || 'Удалить'} onClick=${onDel}><${Icon} n="x" /></button></div>`;
+// Шаг на 1 кнопками по краям полосы: «−» — урон (сначала временные) или отнять, «+» — лечение или добавить
+function stepTrack(bid, tid, d) {
+  change(hh => {
+    const x = findIn(hh, bid, tid);
+    if (!x) return;
+    if (x.kind === 'counter') { x.cur = x.neg ? x.cur + d : Math.max(0, x.cur + d); return; }
+    applyTrack(x, d < 0 ? (x.kind === 'health' ? 'dmg' : 'sub') : (x.kind === 'health' ? 'heal' : 'add'), 1);
+  });
+}
+function TrackMini({ t, bid, edit, ring, onDrop }) {
   const mode = t.kind === 'health' ? 'dmg' : t.kind === 'counter' ? 'add' : 'sub';
   const open = () => openSheet(edit ? 'track-edit' : 'track', { bid, tid: t.id, mode });
   const low = t.max > 0 && t.kind !== 'counter' && t.cur / t.max <= 0.25;
   const len = String(t.cur).length;
   const num = html`<span class="mini-c"><b class=${len >= 5 ? 'xs' : len >= 4 ? 'sm' : ''}>${t.cur}</b>${t.max > 0 && t.kind !== 'counter' ? html`<small>/${t.max}</small>` : null}${t.temp > 0 ? html`<span class="mini-temp"><${Icon} n="shield" />${t.temp}</span>` : null}</span>`;
   return html`
-    <button class=${`mini c-${t.color}` + (t.kind === 'health' ? ' trk-health' : '') + (low ? ' low' : '') + (t.cur === 0 && t.max > 0 ? ' zero' : '')} data-dg onClick=${open}
-      aria-label=${`${tName(t)}: ${t.cur}${t.max > 0 && t.kind !== 'counter' ? ' из ' + t.max : ''}`}>
-      ${ring ? html`<span class="ring-box"><svg class="ring-svg" viewBox="0 0 100 100" aria-hidden="true"><${RingArcs} t=${t} /></svg>${num}</span>` : null}
-      <span class="mini-n">${tName(t)}</span>
-      ${ring ? null : num}
-    </button>`;
+    <div class="mini-cell" data-dg data-tid=${t.id}>
+      <button class=${`mini c-${t.color}` + (t.kind === 'health' ? ' trk-health' : '') + (low ? ' low' : '') + (t.cur === 0 && t.max > 0 ? ' zero' : '')} onClick=${open}
+        aria-label=${`${tName(t)}: ${t.cur}${t.max > 0 && t.kind !== 'counter' ? ' из ' + t.max : ''}`}>
+        ${ring ? html`<span class="ring-box"><svg class="ring-svg" viewBox="0 0 100 100" aria-hidden="true"><${RingArcs} t=${t} /></svg>${num}</span>` : null}
+        <span class="mini-n">${tName(t)}</span>
+        ${ring ? null : num}
+      </button>
+      ${edit ? html`<${EditBadges} onDrop=${onDrop} grid=${true} onDel=${() => delTrack(bid, t)} label="Удалить шкалу" />` : null}
+    </div>`;
 }
 
 function Track({ t, bid, edit, onDrop, slim }) {
@@ -481,20 +567,21 @@ function Track({ t, bid, edit, onDrop, slim }) {
   const bumped = prev.current !== t.cur;
   useEffect(() => { prev.current = t.cur; });
   const open = mode => openSheet('track', { bid, tid: t.id, mode });
-  const del = () => change(hh => { const bb = findBlock(hh, bid); bb.items = bb.items.filter(x => x.id !== t.id); }, `Шкала «${tName(t)}» удалена`);
-  const editBits = edit ? html`<${Grip} onDrop=${onDrop} />` : null;
-  const delBtn = edit ? html`<button class="icon-btn danger sm" aria-label="Удалить шкалу" onClick=${del}><${Icon} n="x" /></button>` : null;
+  const badges = edit ? html`<${EditBadges} onDrop=${onDrop} onDel=${() => delTrack(bid, t)} label="Удалить шкалу" row=${true} />` : null;
   const low = t.max > 0 && t.cur / t.max <= 0.25;
   if (t.kind === 'health' || t.kind === 'bar') {
     const big = t.kind === 'health';
+    const pm = t.pm !== false;
     const tempW = big && t.temp > 0 ? Math.min(100 - pct(t.cur, t.max), pct(t.temp, t.max)) : 0;
+    const what = tName(t);
     return html`
-      <div class=${`trk trk-${t.kind} c-${t.color}` + (low ? ' low' : '') + (t.cur === 0 && t.max > 0 ? ' zero' : '')} data-dg>
+      <div class=${`trk trk-${t.kind} c-${t.color}` + (low ? ' low' : '') + (t.cur === 0 && t.max > 0 ? ' zero' : '') + (pm ? ' pm' : '')} data-dg data-tid=${t.id}>
         <div class="trk-row">
-          ${editBits}
-          <button class="trk-main" onClick=${() => (edit ? openSheet('track-edit', { bid, tid: t.id }) : open(big ? 'dmg' : 'sub'))}>
+          ${pm ? html`<${HoldBtn} cls="trk-pm" icon="minus" label=${(big ? 'Урон 1: ' : 'Минус 1: ') + what} onStep=${() => stepTrack(bid, t.id, -1)} />` : null}
+          <button class="trk-main" onClick=${() => (edit ? openSheet('track-edit', { bid, tid: t.id }) : open(big ? 'dmg' : 'sub'))}
+            aria-label=${`${what}: ${t.cur}${t.max > 0 ? ' из ' + t.max : ''}. Ввести число`}>
             <span class="trk-top">
-              <span class="trk-name">${big ? html`<${Icon} n="heart" cls="trk-ic" />` : null}${tName(t)}</span>
+              <span class="trk-name">${big ? html`<${Icon} n="heart" cls="trk-ic" />` : null}${what}</span>
               <span class="trk-num"><b class=${'num' + (bumped ? ' bump' : '')} key=${t.cur}>${t.cur}</b>${t.max > 0 ? html`<span class="trk-max">/${t.max}</span>` : null}
                 ${t.temp > 0 ? html`<span class="trk-temp"><${Icon} n="shield" />${t.temp}</span>` : null}</span>
             </span>
@@ -503,13 +590,9 @@ function Track({ t, bid, edit, onDrop, slim }) {
               ${tempW ? html`<i class="bar-t" style=${`left:${pct(t.cur, t.max)}%;width:${tempW}%`}></i>` : null}
             </span>
           </button>
-          ${delBtn}
+          ${pm ? html`<${HoldBtn} cls="trk-pm" icon="plus" label=${(big ? 'Лечение 1: ' : 'Плюс 1: ') + what} onStep=${() => stepTrack(bid, t.id, 1)} />` : null}
         </div>
-        ${big && !edit && !slim ? html`
-          <div class="trk-acts">
-            <button class="btn dmg" onClick=${() => open('dmg')}><${Icon} n="minus" /> Урон</button>
-            <button class="btn heal" onClick=${() => open('heal')}><${Icon} n="plus" /> Лечение</button>
-          </div>` : null}
+        ${badges}
       </div>`;
   }
   if (t.kind === 'pips') {
@@ -518,34 +601,32 @@ function Track({ t, bid, edit, onDrop, slim }) {
       change(hh => { const x = findIn(hh, bid, t.id); x.cur = x.cur >= i ? i - 1 : i; });
     };
     return html`
-      <div class=${`trk trk-pips c-${t.color}`} data-dg>
+      <div class=${`trk trk-pips c-${t.color}`} data-dg data-tid=${t.id}>
         <div class="trk-row">
-          ${editBits}
           <button class="trk-label" onClick=${() => openSheet(edit ? 'track-edit' : 'track', { bid, tid: t.id, mode: 'sub' })}>
             <span class="trk-name">${tName(t)}</span><span class="trk-count">${t.cur}/${t.max}</span>
           </button>
-          ${edit ? null : html`<div class="pips" role="group" aria-label=${tName(t)}>
+          <div class="pips" role="group" aria-label=${tName(t)}>
             ${Array.from({ length: Math.min(t.max, 30) }, (_, k) => html`
               <button key=${k} class=${'pip' + (k < t.cur ? ' on' : '')} aria-label=${`${k + 1} из ${t.max}`} aria-pressed=${k < t.cur ? 'true' : 'false'}
                 onClick=${() => tap(k + 1)}><i></i></button>`)}
-          </div>`}
-          ${delBtn}
+          </div>
         </div>
+        ${badges}
       </div>`;
   }
   // счётчик
   return html`
-    <div class=${`trk trk-counter c-${t.color}`} data-dg>
+    <div class=${`trk trk-counter c-${t.color}`} data-dg data-tid=${t.id}>
       <div class="trk-row">
-        ${editBits}
         <button class="trk-label" onClick=${() => openSheet(edit ? 'track-edit' : 'track', { bid, tid: t.id, mode: 'add' })}>
           <span class="trk-name">${tName(t)}</span>
         </button>
-        <${Stepper} value=${t.cur} label=${tName(t)} onStep=${d => change(hh => { const x = findIn(hh, bid, t.id); x.cur = Math.max(0, x.cur + d); })}>
-          <button class="step-num" onClick=${() => openSheet('track', { bid, tid: t.id, mode: 'add' })}>${t.cur}</button>
+        <${Stepper} value=${t.cur} label=${tName(t)} onStep=${d => stepTrack(bid, t.id, d)}>
+          <button class="step-num" onClick=${() => openSheet('track', { bid, tid: t.id, mode: 'add' })}>${pretty(String(t.cur))}</button>
         <//>
-        ${delBtn}
       </div>
+      ${badges}
     </div>`;
 }
 
@@ -562,7 +643,9 @@ function TrackSheet({ bid, tid, mode: mode0, depth }) {
   const [mode, setMode] = useState(modes.some(m => m[0] === mode0) ? mode0 : modes[0][0]);
   const [val, setVal] = useState('');
   if (!t) return html`<${Frame} title="Шкала" depth=${depth}><${Empty} title="Уже удалено" /><//>`;
-  const a = parseInt(val || '0', 10);
+  // «7+5» — сумма нескольких чисел (кнопка «+» на панели включается в ☰ → Настройки)
+  const parts = val.split('+').filter(Boolean);
+  const a = parts.reduce((x, p) => x + parseInt(p, 10), 0);
   const preview = { ...t };
   applyTrack(preview, mode, a);
   const cur = `${t.cur}${t.max > 0 ? ' / ' + t.max : ''}${t.temp > 0 ? ` · врем. ${t.temp}` : ''}`;
@@ -571,7 +654,7 @@ function TrackSheet({ bid, tid, mode: mode0, depth }) {
     dmg: `Нанести ${a || ''} урона`, heal: `Вылечить ${a || ''}`, temp: `Временные: ${a || 0}`, set: `Задать ${a || 0}`,
     sub: `Отнять ${a || ''}`, add: `Добавить ${a || ''}`,
   }[mode].replace(/\s+/g, ' ').trim();
-  const can = val !== '' && (mode === 'set' || mode === 'temp' || a > 0);
+  const can = parts.length > 0 && (mode === 'set' || mode === 'temp' || a > 0);
   const apply = () => {
     if (!can) return;
     const before = t.cur, tb = t.temp;
@@ -585,10 +668,10 @@ function TrackSheet({ bid, tid, mode: mode0, depth }) {
     <${Frame} title=${tName(t)} sub=${cur} depth=${depth} cls="track-sheet">
       <${Segmented} value=${mode} options=${modes} onChange=${m => { setMode(m); if (m === 'set') setVal(String(t.cur)); else if (m === 'temp') setVal(t.temp ? String(t.temp) : ''); else if (mode === 'set' || mode === 'temp') setVal(''); }} />
       <div class=${'kp-display tone-' + tone}>
-        <span class="kp-num num">${val || '0'}</span>
+        <span class="kp-num num">${val ? val.replace(/\+/g, ' + ') + (parts.length > 1 ? ' = ' + a : '') : '0'}</span>
         <span class="kp-prev">${val ? next : 'Введи число'}</span>
       </div>
-      <${Keypad} value=${val} onChange=${setVal} onEnter=${apply} />
+      <${Keypad} value=${val} onChange=${setVal} onEnter=${apply} plus=${settings().kpPlus && mode !== 'set'} />
       <button class=${'btn big grow tone-' + tone} disabled=${!can} onClick=${apply}>${verb}</button>
       <div class="sheet-links">
         ${t.max > 0 && t.kind !== 'counter' && (t.cur < t.max || t.temp) ? html`<button class="btn ghost" onClick=${full}><${Icon} n="rotate-ccw" /> До максимума</button>` : null}
@@ -623,7 +706,7 @@ function TrackEdit({ bid, tid, isNew, depth }) {
   const maxCap = t.kind === 'pips' ? 30 : 99999;
   return html`
     <${Frame} title=${isNew ? 'Новая шкала' : 'Настройка шкалы'} depth=${depth}
-      foot=${html`${!isNew ? html`<button class="btn ghost danger" onClick=${del}><${Icon} n="trash-2" /> Удалить</button>` : null}<button class="btn primary grow" onClick=${() => closeSheet()}>Готово</button>`}>
+      foot=${html`${!isNew ? html`<button class="btn ghost danger" onClick=${del}><${Icon} n="trash-2" /> Удалить</button>` : html`<button class="btn ghost" onClick=${() => addTrack(bid)} disabled=${!t.name.trim()}><${Icon} n="plus" /> Ещё одну</button>`}<button class="btn primary grow" onClick=${() => closeSheet()}>Готово</button>`}>
       <${Field} label="Название">
         <input ref=${nameRef} class="inp" value=${t.name} maxLength="40" placeholder=${TRACK_KINDS[t.kind].label} onInput=${e => set('name', e.currentTarget.value)} />
       <//>
@@ -654,6 +737,11 @@ function TrackEdit({ bid, tid, isNew, depth }) {
           ${COLORS.map(c => html`<button key=${c} class=${'sw c-' + c + (t.color === c ? ' on' : '')} aria-label=${'Цвет ' + c} aria-pressed=${t.color === c ? 'true' : 'false'} onClick=${() => { buzz(); set('color', c); }}><i></i></button>`)}
         </div>
       </div>
+      ${t.kind === 'health' || t.kind === 'bar' ? html`<${Toggle} on=${t.pm !== false} label="Кнопки «−» и «+» по краям"
+        hint="Шаг 1, держишь — бежит. Касание числа — ввести вручную" onChange=${v => set('pm', v)} />` : null}
+      ${t.kind === 'counter' ? html`<${Toggle} on=${!!t.neg} label="Может уходить в минус" hint="Например, долг или штраф" onChange=${v => change(hh => { const x = findIn(hh, bid, tid); x.neg = v; if (!v && x.cur < 0) x.cur = 0; })} />` : null}
+      <${Toggle} on=${topOn(h, t)} label="В верхней строке"
+        hint=${topOn(h, t) ? 'Видна сверху, когда сама шкала за краем экрана или на другой вкладке' : 'До двух шкал. Без выбора там первое «Здоровье»'} onChange=${v => setTop(bid, tid, v)} />
       ${isNew ? null : html`<${BlockPick} bid=${bid} iid=${tid} />`}
     <//>`;
 }
@@ -667,24 +755,34 @@ function KindPreview({ k }) {
 }
 
 // ---------- состояния ----------
-function CondsBody({ b }) {
+const condLabel = c => (c.n > 0 ? `${c.name} ${c.n}` : c.name);
+export function CondsBody({ b }) {
   const ref = useRef(null);
   const view = useView(b, ref);
-  const rm = c => { buzz(); change(hh => { const bb = findBlock(hh, b.id); bb.items = bb.items.filter(x => x.id !== c.id); }, `Снято: ${c.name}`); };
+  const rm = c => { buzz(); change(hh => { const bb = findBlock(hh, b.id); bb.items = bb.items.filter(x => x.id !== c.id); }, `Снято: ${condLabel(c)}`); };
+  const tap = c => (b.tap === 'open' ? openSheet('cond', { bid: b.id, cid: c.id }) : rm(c));
   const n = b.items.length;
   return html`
     <div class="vw" ref=${ref}>
       ${view === 'count' ? html`
         <button class=${'cond-count' + (n ? '' : ' none')} onClick=${() => openSheet('cond-add', { bid: b.id, list: true })}>
-          <b>${n}</b><span>${n ? b.items.map(c => c.name).join(', ') : 'Нет состояний'}</span>
+          <b>${n}</b><span>${n ? b.items.map(condLabel).join(', ') : 'Нет состояний'}</span>
         </button>` : html`
         <div class="conds">
-          ${b.items.map(c => html`<button key=${c.id} class="cond" onClick=${() => rm(c)} aria-label=${'Снять: ' + c.name}>${c.name}<${Icon} n="x" /></button>`)}
+          ${b.items.map(c => html`<button key=${c.id} class=${'cond' + (b.tap === 'open' ? ' open' : '')} onClick=${() => tap(c)}
+            aria-label=${(b.tap === 'open' ? 'Открыть: ' : 'Снять: ') + condLabel(c)}>${c.name}${c.n > 0 ? html`<b class="cond-n">${c.n}</b>` : null}${c.note ? html`<i class="cond-dot"></i>` : null}<${Icon} n=${b.tap === 'open' ? 'chevron-right' : 'x'} /></button>`)}
           <button class="cond add" onClick=${() => { primeKeyboard(); openSheet('cond-add', { bid: b.id }); }}><${Icon} n="plus" /> ${n ? 'Ещё' : 'Добавить состояние'}</button>
         </div>`}
     </div>`;
 }
 const COND_SUGGEST = ['Отравлен', 'Концентрация', 'Ослеплён', 'Оглушён', 'Испуган', 'Схвачен', 'Опутан', 'Сбит с ног', 'Невидим', 'Очарован', 'Истощение', 'Без сознания', 'Благословлён', 'Ярость'];
+// Своё вписанное запоминается и потом стоит в подсказках первым
+const rememberCond = (hh, name) => {
+  const seen = hh.seen || (hh.seen = { conds: [] });
+  const low = name.toLowerCase();
+  if (COND_SUGGEST.some(x => x.toLowerCase() === low)) return;
+  seen.conds = [name, ...seen.conds.filter(x => x.toLowerCase() !== low)].slice(0, 40);
+};
 function CondAdd({ bid, depth, list }) {
   const [v, setV] = useState('');
   const ref = useRef(null);
@@ -693,66 +791,59 @@ function CondAdd({ bid, depth, list }) {
   const b = h && findBlock(h, bid);
   if (!b) return html`<${Frame} title="Состояние" depth=${depth}><${Empty} title="Блок удалён" /><//>`;
   const add = name => {
-    name = name.trim();
+    name = name.trim().slice(0, 40);
     if (!name) return;
     buzz();
-    change(hh => findBlock(hh, bid).items.push({ id: uid(), name: name.slice(0, 40) }));
+    change(hh => { findBlock(hh, bid).items.push({ id: uid(), name, n: 0, note: '' }); rememberCond(hh, name); });
     if (list) setV(''); else closeSheet();
   };
-  const rm = c => { buzz(); change(hh => { const bb = findBlock(hh, bid); bb.items = bb.items.filter(x => x.id !== c.id); }, `Снято: ${c.name}`); };
+  const rm = c => { buzz(); change(hh => { const bb = findBlock(hh, bid); bb.items = bb.items.filter(x => x.id !== c.id); }, `Снято: ${condLabel(c)}`); };
+  const forget = name => change(hh => { hh.seen.conds = hh.seen.conds.filter(x => x !== name); });
   const used = new Set(b.items.map(x => x.name.toLowerCase()));
-  const sugg = COND_SUGGEST.filter(s => !used.has(s.toLowerCase()) && (!v || s.toLowerCase().startsWith(v.trim().toLowerCase())));
+  const q = v.trim().toLowerCase();
+  const fits = x => !used.has(x.toLowerCase()) && (!q || x.toLowerCase().startsWith(q));
+  const mine = ((h.seen && h.seen.conds) || []).filter(fits);
+  const sugg = COND_SUGGEST.filter(fits);
   return html`
     <${Frame} title=${list ? (b.title || 'Состояния') : 'Новое состояние'} depth=${depth}
       foot=${list && !v.trim() ? html`<button class="btn primary grow" onClick=${() => closeSheet()}>Готово</button>` : html`<button class="btn primary grow" disabled=${!v.trim()} onClick=${() => add(v)}>Добавить</button>`}>
       ${list ? html`<div class="conds mb">
-        ${b.items.length ? b.items.map(c => html`<button key=${c.id} class="cond" onClick=${() => rm(c)} aria-label=${'Снять: ' + c.name}>${c.name}<${Icon} n="x" /></button>`) : html`<span class="hint">Сейчас ничего не наложено.</span>`}
+        ${b.items.length ? b.items.map(c => html`<button key=${c.id} class="cond" onClick=${() => (b.tap === 'open' ? pushPage('cond', { bid, cid: c.id }) : rm(c))} aria-label=${'Снять: ' + condLabel(c)}>${c.name}${c.n > 0 ? html`<b class="cond-n">${c.n}</b>` : null}<${Icon} n=${b.tap === 'open' ? 'chevron-right' : 'x'} /></button>`) : html`<span class="hint">Сейчас ничего не наложено.</span>`}
       </div>` : null}
       <form onSubmit=${e => { e.preventDefault(); add(v); }}>
         <input ref=${ref} class="inp" value=${v} maxLength="40" placeholder="Например, Отравлен" enterkeyhint="done" onInput=${e => setV(e.currentTarget.value)} />
       </form>
-      ${sugg.length ? html`<div class="field-l mt">Частые</div><div class="chips">${sugg.map(s => html`<button key=${s} class="chip" onClick=${() => add(s)}>${s}</button>`)}</div>` : null}
+      ${mine.length ? html`<div class="field-l mt">Твои</div><div class="chips">${mine.map(x => html`
+        <span key=${x} class="chip-pair"><button class="chip mine" onClick=${() => add(x)}>${x}</button><button class="chip-x" aria-label=${'Забыть: ' + x} onClick=${() => forget(x)}><${Icon} n="x" /></button></span>`)}</div>` : null}
+      ${sugg.length ? html`<div class="field-l mt">Частые</div><div class="chips">${sugg.map(x => html`<button key=${x} class="chip" onClick=${() => add(x)}>${x}</button>`)}</div>` : null}
     <//>`;
 }
 registerSheet('cond-add', CondAdd);
 
-// ---------- под рукой ----------
-function pinnedItems(h) {
-  const out = [];
-  h.bag.groups.forEach(g => g.items.forEach(it => { if (it.pin) out.push({ g, it }); }));
-  return out;
-}
-function PinnedBody({ b, items, edit }) {
-  const ref = useRef(null);
-  const view = useView(b, ref);
-  return html`<div class="vw" ref=${ref}>${pinnedInner(view, items, edit)}</div>`;
-}
-function pinnedInner(view, items, edit) {
-  if (!items.length) return html`<div class="blk-note">Здесь появятся предметы из сумки с отметкой «Под рукой»: зелья, стрелы, свитки.</div>`;
-  if (view === 'short') return html`
-    <div class="list-card short">
-      ${items.map(({ g, it }) => html`
-        <button class="row pinned-short" key=${it.id} onClick=${() => openSheet('item', { gid: g.id, iid: it.id })}>
-          <span class="row-t">${it.name || 'Без названия'}</span><span class="qty">×${it.qty}</span>
-        </button>`)}
-    </div>`;
+// Метка открытой: число (Истощение 2), заметка, снять
+function CondSheet({ bid, cid, depth }) {
+  const h = hero();
+  const c = h && findIn(h, bid, cid);
+  if (!c) return html`<${Frame} title="Состояние" depth=${depth}><${Empty} title="Уже снято" /><//>`;
+  const set = (k, v) => change(hh => { findIn(hh, bid, cid)[k] = v; });
+  const rm = () => { change(hh => { const bb = findBlock(hh, bid); bb.items = bb.items.filter(x => x.id !== cid); }, `Снято: ${condLabel(c)}`); closeSheet(); };
   return html`
-    <div class="list-card">
-      ${items.map(({ g, it }) => html`
-        <div class="row pinned-row" key=${it.id}>
-          <button class="row-main" onClick=${() => openSheet('item', { gid: g.id, iid: it.id })}>
-            <span class="row-tx">
-              <span class="row-t">${it.name || 'Без названия'}</span>
-              ${it.note ? html`<span class="row-s">${it.note.split('\n')[0]}</span>` : null}
-            </span>
-          </button>
-          ${edit ? null : html`<${Stepper} value=${it.qty} label=${it.name} onStep=${d => change(hh => {
-            const gg = hh.bag.groups.find(x => x.id === g.id); const ii = gg && gg.items.find(x => x.id === it.id);
-            if (ii) ii.qty = Math.max(0, ii.qty + d);
-          })} />`}
-        </div>`)}
-    </div>`;
+    <${Frame} title=${condLabel(c)} sub="Состояние" depth=${depth}
+      foot=${html`<button class="btn ghost danger" onClick=${rm}><${Icon} n="x" /> Снять</button><button class="btn primary grow" onClick=${() => closeSheet()}>Готово</button>`}>
+      <${Field} label="Название">
+        <input class="inp" value=${c.name} maxLength="40" onInput=${e => set('name', e.currentTarget.value)} />
+      <//>
+      <div class="field"><span class="field-l">Число (степень, раунды, заряды)</span>
+        <${Stepper} big value=${c.n} onStep=${d => change(hh => { const x = findIn(hh, bid, cid); if (x) x.n = Math.max(0, Math.min(99, x.n + d)); })}>
+          <span class="step-big num">${c.n || '—'}</span>
+        <//>
+      </div>
+      <${Field} label="Заметка">
+        <${AutoText} value=${c.note} placeholder="Что даёт, до какого момента…" onInput=${v => set('note', v)} />
+      <//>
+    <//>`;
 }
+registerSheet('cond', CondSheet);
 
 // ---------- заметка ----------
 function NoteBody({ b }) {
@@ -776,8 +867,8 @@ function NoteBlockSheet({ bid, depth }) {
 registerSheet('note-block', NoteBlockSheet);
 
 // ---------- добавить блок ----------
-// Новое попадает в уже существующий блок того же вида (кроме заметок: каждая заметка — свой блок)
-const intoExisting = (h, type) => (type === 'note' ? null : h.blocks.find(b => b.type === type) || null);
+// Новое попадает в уже существующий блок того же вида (кроме заметок и снаряжения: каждый — свой блок)
+const intoExisting = (h, type) => (type === 'note' || type === 'gear' || type === 'head' ? null : h.blocks.find(b => b.type === type) || null);
 function BlockAdd({ depth }) {
   const h = hero();
   const add = type => {
@@ -786,8 +877,10 @@ function BlockAdd({ depth }) {
     if (!ex) {
       const b = newBlock(type);
       bid = b.id;
-      change(hh => hh.blocks.push(b));
+      if (type === 'gear') b.title = '';
+      change(hh => { if (type === 'head') hh.blocks.unshift(b); else hh.blocks.push(b); });
     }
+    scrollToBlock(bid);
     // сразу первая запись — на один шаг меньше
     if (type === 'stats') addStat(bid);
     else if (type === 'tracks') {
@@ -796,17 +889,14 @@ function BlockAdd({ depth }) {
     }
     else if (type === 'conds') { primeKeyboard(); openSheet('cond-add', { bid }); }
     else if (type === 'note') { primeKeyboard(); openSheet('note-block', { bid }); }
-    else { closeSheet(); toast('Отметь предмет в сумке «Под рукой» — он появится в этом блоке'); }
-    setTimeout(() => {
-      const el = document.querySelector(`[data-bid="${bid}"]`);
-      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    }, 300);
+    else if (type === 'gear') { primeKeyboard(); openSheet('gear-setup', { bid, isNew: true }); }
+    else closeSheet();
   };
-  const hasPinned = h && h.blocks.some(b => b.type === 'pinned');
+  const hasHead = h && h.blocks.some(b => b.type === 'head');
   return html`
     <${Frame} title="Добавить блок" depth=${depth}>
       <div class="type-list">
-        ${Object.entries(BLOCK_TYPES).filter(([k]) => !(k === 'pinned' && hasPinned)).map(([k, T]) => {
+        ${Object.entries(BLOCK_TYPES).filter(([k]) => !(k === 'head' && hasHead)).map(([k, T]) => {
           const ex = h && intoExisting(h, k);
           return html`
           <button key=${k} class="type-row" onClick=${() => { buzz(); add(k); }}>
@@ -817,7 +907,7 @@ function BlockAdd({ depth }) {
           </button>`;
         })}
       </div>
-      <p class="hint">Если такой блок уже есть, новое попадёт в него. Место и размер блоков меняются в режиме правки (карандаш сверху): тяни за ручку, чтобы переставить, и за уголок, чтобы растянуть.</p>
+      <p class="hint">Если такой блок уже есть, новое попадёт в него (заметки и снаряжение — каждый раз новый блок). Место и размер блоков меняются в режиме правки (карандаш сверху): тяни за ручку, чтобы переставить, и за уголок, чтобы растянуть.</p>
     <//>`;
 }
 registerSheet('block-add', BlockAdd);
@@ -852,7 +942,10 @@ function ProfileSheet({ depth }) {
         <button class="btn ghost" onClick=${() => pushPage('portrait')}><${Icon} n="image" /> ${h.portrait ? 'Сменить портрет' : 'Выбрать портрет'}</button>
       </div>
       <${Field} label="Имя">
-        <input ref=${nameRef} class="inp inp-name" value=${h.name} maxLength="120" placeholder="Как зовут героя?" onInput=${e => change(hh => { hh.name = e.currentTarget.value; })} />
+        <div class="inp-row">
+          <input ref=${nameRef} class="inp inp-name" value=${h.name} maxLength="120" placeholder="Как зовут героя?" onInput=${e => change(hh => { hh.name = e.currentTarget.value; })} />
+          <button class="icon-btn name-gen" aria-label="Придумать имя" title="Придумать имя" onClick=${() => pushPage('names')}><${Icon} n="wand-sparkles" /></button>
+        </div>
       <//>
       <div class="field">
         <span class="field-l">О герое</span>
@@ -871,9 +964,44 @@ function ProfileSheet({ depth }) {
           <button class="chip accent" onClick=${() => addF('')}><${Icon} n="plus" />Своё поле</button>
         </div>
       </div>
+      <div class="field"><span class="field-l">Цвет героя</span>
+        <div class="swatches">
+          ${ACCENTS.map(c => html`<button key=${c || 'gold'} class=${'sw c-' + (c || 'gold') + ((h.accent || '') === c ? ' on' : '')} aria-label=${'Цвет: ' + ACCENT_NAME[c || 'gold']}
+            aria-pressed=${(h.accent || '') === c ? 'true' : 'false'} onClick=${() => { buzz(); change(hh => { hh.accent = c; }); }}><i></i></button>`)}
+        </div>
+        <p class="field-note">Заголовки и кнопки этого героя. Удобно, когда героев несколько.</p>
+      </div>
     <//>`;
 }
 registerSheet('profile', ProfileSheet);
+// Свой цвет героя: золото по умолчанию; красный не даём — он для урона
+const ACCENTS = ['', 'teal', 'blue', 'violet', 'green', 'orange', 'steel'];
+const ACCENT_NAME = { gold: 'золото', teal: 'бирюза', blue: 'синий', violet: 'фиалка', green: 'зелёный', orange: 'янтарь', steel: 'сталь' };
+
+// ---------- генератор имён ----------
+function NameSheet({ depth }) {
+  const h = hero();
+  const [style, setStyle] = useState(() => (h ? guessStyle(h) : 'human'));
+  const [sex, setSex] = useState(() => (h ? guessSex(h) : 'm'));
+  const [ep, setEp] = useState(false);
+  const [seed, setSeed] = useState(0);
+  const ideas = useMemo(() => nameIdeas({ style, sex, withEpithet: ep, n: 8 }), [style, sex, ep, seed]);
+  if (!h) return null;
+  const take = n => { buzz(); change(hh => { hh.name = n; }, `Имя: ${n}`); backPage(); };
+  return html`
+    <${Frame} title="Придумать имя" sub="Коснись имени, чтобы взять его" depth=${depth}>
+      <div class="chips scroll-x mt0" role="radiogroup" aria-label="Народ">
+        ${NAME_STYLES.map(([k, l]) => html`<button key=${k} class=${'chip' + (style === k ? ' on' : '')} role="radio" aria-checked=${style === k ? 'true' : 'false'} onClick=${() => { buzz(); setStyle(k); }}>${l}</button>`)}
+      </div>
+      <${Segmented} value=${sex} options=${[['m', 'Мужское'], ['f', 'Женское']]} onChange=${setSex} cls="mt-s" />
+      <${Toggle} on=${ep} label="С прозвищем" hint="Например, «Тёмная Ветвь» или «Железный Кулак»" onChange=${setEp} />
+      <div class="name-grid">
+        ${ideas.map(n => html`<button key=${n} class="name-pick" onClick=${() => take(n)}>${n}</button>`)}
+      </div>
+      <button class="btn grow wide-btn" onClick=${() => { buzz(); setSeed(x => x + 1); }}><${Icon} n="refresh-cw" /> Ещё варианты</button>
+    <//>`;
+}
+registerSheet('names', NameSheet);
 
 // ---------- портрет ----------
 function PortraitSheet({ depth }) {
@@ -885,18 +1013,13 @@ function PortraitSheet({ depth }) {
   const fileRef = useRef(null);
   if (!h) return null;
   const pick = id => { buzz(); change(hh => { hh.portrait = { g: id }; }); };
-  const onFile = async e => {
+  // своё фото: сначала кадр (двигаешь и приближаешь), потом квадрат 320 px
+  const onFile = e => {
     const f = e.currentTarget.files && e.currentTarget.files[0];
     e.currentTarget.value = '';
     if (!f) return;
-    setBusy(true);
-    try {
-      const data = await photoToData(f);
-      change(hh => { hh.portrait = { p: data }; });
-    } catch (err) {
-      toast('Не получилось открыть картинку');
-    }
-    setBusy(false);
+    if (!/^image\//.test(f.type || 'image/')) { toast('Это не картинка'); return; }
+    pushPage('crop', { url: URL.createObjectURL(f) });
   };
   const cur = h.portrait && h.portrait.g;
   return html`
@@ -926,33 +1049,33 @@ function PortraitSheet({ depth }) {
 }
 registerSheet('portrait', PortraitSheet);
 
-// Фото → квадрат 320 px JPEG (чуть выше центра: там обычно лицо)
-function photoToData(file) {
-  return new Promise((resolve, reject) => {
-    const url = URL.createObjectURL(file);
-    const img = new Image();
-    img.onload = () => {
-      try {
-        const side = Math.min(img.naturalWidth, img.naturalHeight);
-        const sx = (img.naturalWidth - side) / 2;
-        const sy = (img.naturalHeight - side) * 0.3;
-        const c = document.createElement('canvas');
-        c.width = c.height = 320;
-        const ctx = c.getContext('2d');
-        ctx.imageSmoothingQuality = 'high';
-        ctx.drawImage(img, sx, sy, side, side, 0, 0, 320, 320);
-        URL.revokeObjectURL(url);
-        resolve(c.toDataURL('image/jpeg', 0.86));
-      } catch (e) { reject(e); }
-    };
-    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('img')); };
-    img.src = url;
-  });
-}
-
 // Шапка «Здоровье» сверху: первая шкала здоровья
 export function firstHealth(h) {
   for (const b of h.blocks) if (b.type === 'tracks') for (const t of b.items) if (t.kind === 'health') return { b, t };
   return null;
+}
+// Шкалы в верхней строке: выбранные игроком (до двух), а без выбора — первое «Здоровье», если его не выключили
+export function topTracks(h) {
+  const all = [];
+  h.blocks.forEach(b => { if (b.type === 'tracks') b.items.forEach(t => all.push({ b, t })); });
+  const picked = all.filter(x => x.t.top === true).slice(0, 2);
+  if (picked.length) return picked;
+  const fh = all.find(x => x.t.kind === 'health');
+  return fh && fh.t.top !== false ? [fh] : [];
+}
+const topOn = (h, t) => topTracks(h).some(x => x.t.id === t.id);
+function setTop(bid, tid, on) {
+  change(hh => {
+    const x = findIn(hh, bid, tid);
+    if (!on) { x.top = false; return; }
+    const cur = topTracks(hh).map(y => y.t);
+    // было «само» (первое здоровье) — закрепляем его, чтобы выбор игрока добавлялся, а не заменял
+    cur.forEach(y => { if (y.top !== true) y.top = true; });
+    x.top = true;
+    const picked = [];
+    hh.blocks.forEach(b => { if (b.type === 'tracks') b.items.forEach(y => { if (y.top === true) picked.push(y); }); });
+    // больше двух — снимаем самую раннюю, кроме этой
+    while (picked.length > 2) { const y = picked.find(z => z !== x); y.top = false; picked.splice(picked.indexOf(y), 1); }
+  });
 }
 export { hasNumber };
