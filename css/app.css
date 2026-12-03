@@ -1,6 +1,6 @@
 /* Лист героя — стили. Размеры шрифта только в rem. */
 
-/* ---------- шрифты (Inter — интерфейс, Cormorant Garamond — заголовки; оба OFL) ---------- */
+/* ---------- шрифты (Inter — интерфейс, Cormorant Garamond — имя и крупные заголовки, Alegreya SC — подписи блоков; все OFL) ---------- */
 @font-face { font-family: 'Inter'; font-style: normal; font-weight: 400 700; font-display: swap;
   src: url(../fonts/inter-cyr.woff2) format('woff2'); unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116; }
 @font-face { font-family: 'Inter'; font-style: normal; font-weight: 400 700; font-display: swap;
@@ -9,6 +9,10 @@
   src: url(../fonts/cormorant-cyr.woff2) format('woff2'); unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116; }
 @font-face { font-family: 'Cormorant'; font-style: normal; font-weight: 300 700; font-display: swap;
   src: url(../fonts/cormorant-lat.woff2) format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: 'Alegreya SC'; font-style: normal; font-weight: 700; font-display: swap;
+  src: url(../fonts/alegreya-cyr.woff2) format('woff2'); unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116; }
+@font-face { font-family: 'Alegreya SC'; font-style: normal; font-weight: 700; font-display: swap;
+  src: url(../fonts/alegreya-lat.woff2) format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
 
 /* ---------- цвета ---------- */
 :root, :root[data-theme="dark"] {
@@ -53,8 +57,9 @@
 :root {
   --font: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   --serif: 'Cormorant', 'Cormorant Garamond', Georgia, 'Times New Roman', serif;
+  --caps: 'Alegreya SC', 'Cormorant', Georgia, serif;   /* подписи блоков: мелкие засечки, читаются на малом размере (1.2.0) */
   --r: 14px; --r-l: 22px;
-  --tb-h: calc(56px + env(safe-area-inset-top));
+  --tb-h: calc(48px + env(safe-area-inset-top));   /* тонкая строка сверху (1.2.0: была 56) */
   --gut: max(16px, env(safe-area-inset-left));
   --gut-r: max(16px, env(safe-area-inset-right));
 }
@@ -93,7 +98,7 @@ img { display: block; }
 
 /* ---------- верхняя строка ---------- */
 .topbar {
-  position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 4px;
+  position: fixed; top: 0; left: 0; right: 0; z-index: 20; display: flex; align-items: center; gap: 4px;
   min-height: var(--tb-h); padding: env(safe-area-inset-top) calc(var(--gut-r) - 8px) 0 calc(var(--gut) - 8px);
   background: var(--bar-bg); -webkit-backdrop-filter: saturate(150%) blur(16px); backdrop-filter: saturate(150%) blur(16px);
   border-bottom: 1px solid var(--line);
@@ -141,7 +146,8 @@ img { display: block; }
 .panes.one { overflow-x: clip; }
 .panes.one .pane.sw-r .pane-in { animation: sw-in-r .24s ease-out both; }
 .panes.one .pane.sw-l .pane-in { animation: sw-in-l .24s ease-out both; }
-.panes.one .pane { padding: 14px var(--gut-r) calc(96px + env(safe-area-inset-bottom)) var(--gut); }
+.panes.one .pane { padding: calc(var(--tb-h) + 14px) var(--gut-r) calc(96px + env(safe-area-inset-bottom)) var(--gut); }
+.tb-auto .panes.one .pane { padding-top: calc(env(safe-area-inset-top) + 12px); }   /* над шапкой строки нет */
 .pane-in { max-width: 680px; margin: 0 auto; animation: fade-up .22s ease both; }
 html.wide, html.wide body { height: 100%; overflow: hidden; }
 .wide .app { height: 100dvh; display: flex; flex-direction: column; }
@@ -149,7 +155,7 @@ html.wide, html.wide body { height: 100%; overflow: hidden; }
 .panes.two { grid-template-columns: minmax(340px, 400px) minmax(0, 1fr); }
 .panes.three { grid-template-columns: minmax(340px, 400px) minmax(0, 1fr) minmax(0, 1fr); }
 .wide .pane { min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 16px 20px calc(32px + env(safe-area-inset-bottom)); -webkit-overflow-scrolling: touch; }
-.wide .pane + .pane { border-left: 1px solid var(--line); }
+.wide .panes > * + * { border-left: 1px solid var(--line); }
 .wide .pane-hero { background: linear-gradient(180deg, rgba(150, 172, 205, .03), transparent 50%); padding-left: var(--gut); }
 .wide .pane:last-child { padding-right: var(--gut-r); }
 .side-tabs { position: sticky; top: -16px; z-index: 4; display: flex; gap: 4px; margin: -16px 0 14px; padding: 14px 0 10px; background: var(--bg); border-bottom: 1px solid var(--line); }
@@ -159,14 +165,28 @@ html.wide, html.wide body { height: 100%; overflow: hidden; }
 .pane-cap .ic { color: var(--gold); }
 
 /* ---------- шапка героя ---------- */
-.hero-head { position: relative; display: flex; align-items: center; gap: 16px; width: 100%; padding: 6px 4px 20px; text-align: left; border-radius: 18px; isolation: isolate; }
+/* 1.2.0: портрет слева, справа текст; ✎ ☰ плавают справа вверху, вторая строка имени уходит под них. Касание мимо кнопок — профиль (кнопка-подложка). */
+.hero-head {
+  position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "pt main";
+  align-items: center; column-gap: 16px; width: 100%; min-height: 80px; isolation: isolate;
+}
 .hero-head::before { content: ''; position: absolute; z-index: -1; left: -30px; top: -40px; width: 220px; height: 200px; background: radial-gradient(closest-side, rgba(85, 211, 195, .12), transparent); pointer-events: none; }
-.hero-head:active .portrait { transform: scale(.97); }
-.hero-id { flex: 1; min-width: 0; }
-.hero-name { font: 700 1.875rem/1.05 var(--serif); letter-spacing: .005em; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.hh-cover { position: absolute; z-index: 0; inset: -6px -4px; border-radius: 18px; }
+.hh-cover:active { background: rgba(150, 172, 205, .05); }
+.hh-cover:active ~ .pt-wrap .portrait { transform: scale(.97); }
+.hero-head > :not(.hh-cover) { position: relative; z-index: 1; pointer-events: none; }
+.hero-head .pt-wrap { grid-area: pt; align-self: start; }   /* высокий текст (метки состояний) — портрет у верха, а не посередине */
+.hh-main { grid-area: main; align-self: center; min-width: 0; }
+.hh-main > * { position: relative; z-index: 1; }   /* и в узкой шапке (display: contents) кнопки выше подложки профиля */
+/* имя: до двух строк (обрезка без BFC, иначе текст не обтекает кнопки) */
+.hero-name { font: 700 1.875rem/1.05 var(--serif); letter-spacing: .005em; overflow-wrap: break-word; max-height: 2.1em; overflow: clip; overflow-clip-margin: 4px; }
 .hero-name.ph { color: var(--tx-3); }
 .hero-sub { margin-top: 6px; font-size: .875rem; color: var(--tx-2); line-height: 1.35; overflow-wrap: anywhere; }
-.hero-go { color: var(--tx-3); width: 1.125rem; height: 1.125rem; }
+.hh-act { float: right; display: flex; align-items: center; margin: -6px -10px -12px 6px; }   /* низ обтекания — по первой строке имени: вторая и подпись во всю ширину */
+.hh-act > *, .hh-conds > * { pointer-events: auto; }
+.hh-act .edit-done.round { position: relative; isolation: isolate; color: var(--on-gold); }
+.hh-act .edit-done.round::before { content: ''; position: absolute; inset: 5px; z-index: -1; border-radius: 50%; background: linear-gradient(180deg, #e8c983, #c69c4f); box-shadow: 0 4px 12px rgba(0, 0, 0, .3); }
+:root[data-theme="light"] .hh-act .edit-done.round::before { background: linear-gradient(180deg, #a87a2c, #855a16); }
 
 .portrait {
   display: inline-grid; place-items: center; flex: none; border-radius: 50%; overflow: hidden; position: relative;
@@ -195,8 +215,8 @@ html.wide, html.wide body { height: 100%; overflow: hidden; }
 
 /* ---------- блоки ---------- */
 /* Сетка блоков: 12 колонок, ряд 0,5rem; ширину и высоту ячейки задаёт JS (grid-column/grid-row: span) */
-.blocks { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); grid-auto-rows: .5rem; margin: 0 -6px; }
-.blk-cell { --pad-b: 1.25rem; position: relative; min-width: 0; padding: 0 6px var(--pad-b); container-type: inline-size; }
+.blocks { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); grid-auto-rows: .25rem; margin: 0 -6px; }   /* ряд мельче высоты блока (0,5rem): зазоры ровные */
+.blk-cell { --pad-b: .875rem; position: relative; min-width: 0; padding: 0 6px var(--pad-b); container-type: inline-size; }
 /* своя высота — «не ниже»: блок тянется до неё, но растёт, если содержимому мало места; внутри ничего не листается */
 .blk-cell.fixed > .blk { min-height: 100%; display: flex; flex-direction: column; }
 .blk-cell.fixed .blk-h { flex: none; }
@@ -215,7 +235,7 @@ html.wide, html.wide body { height: 100%; overflow: hidden; }
   overflow: hidden; text-overflow: ellipsis; box-shadow: var(--shadow); pointer-events: none;
 }
 .blk-h { display: flex; align-items: center; gap: 10px; min-height: 36px; margin-bottom: 8px; }
-.blk-t { display: flex; align-items: center; margin: 0; min-width: 0; max-width: 72%; font: 700 1rem/1.2 var(--serif); letter-spacing: .14em; text-transform: uppercase; color: var(--gold); }
+.blk-t { display: flex; align-items: center; margin: 0; min-width: 0; max-width: calc(100% - 60px); font: 700 1.09375rem/1.2 var(--caps); letter-spacing: .08em; text-transform: uppercase; color: var(--gold); }
 .blk-t::before { content: '◆'; flex: none; display: inline-block; font-size: .55em; margin-right: .7em; transform: translateY(-.2em); opacity: .75; }
 .blk-tb { min-width: 0; min-height: 36px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: inherit; letter-spacing: inherit; text-transform: inherit; color: inherit; text-align: left; }
 .blk-line { flex: 1; min-width: 12px; height: 1px; background: linear-gradient(90deg, var(--gold-line), transparent); opacity: .7; }
@@ -235,10 +255,15 @@ html.wide, html.wide body { height: 100%; overflow: hidden; }
 .blk-note { font-size: .875rem; color: var(--tx-2); padding: 8px 2px; line-height: 1.45; }
 .blk-hidden { display: none; }
 /* узкий блок (треть или половина телефона): заголовок плотнее, в правке поле названия на своей строке */
+.blk-tt { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @container (max-width: 260px) {
-  .blk-t { letter-spacing: .06em; font-size: .875rem; max-width: none; flex: 1; }
+  /* узкий блок: название в две строки по слогам, а не «СОСТ…» (1.2.0) */
+  .blk-tt { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; white-space: normal; overflow-wrap: break-word; -webkit-hyphens: auto; hyphens: auto; line-height: 1.15; padding: 3px 0; }
+  .blk-t { letter-spacing: .03em; font-size: .9375rem; max-width: none; flex: 1; }
   .blk-t::before { display: none; }
   .blk-line { display: none; }
+  .blk-h { gap: 4px; }
+  .blk-act { min-width: 28px; padding: 0 4px; }
 }
 
 /* ---------- плитки характеристик ---------- */
@@ -264,6 +289,7 @@ html.wide, html.wide body { height: 100%; overflow: hidden; }
 .trk-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 9px; padding: 2px 0; text-align: left; }
 .trk-top { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
 .trk-name { display: flex; align-items: center; gap: 6px; min-width: 0; font-weight: 600; font-size: .9375rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.trk-nm { min-width: 0; overflow: hidden; text-overflow: ellipsis; }   /* у гибкого .trk-name «…» само не ставится — обрезка на вложенном тексте (1.2.0) */
 .trk-ic { width: 1.125rem; height: 1.125rem; color: var(--c); fill: var(--c); stroke-width: 0; }
 .trk-num { white-space: nowrap; font-variant-numeric: tabular-nums lining-nums; }
 .trk-num b { font-size: 1.25rem; font-weight: 700; display: inline-block; }
@@ -282,7 +308,9 @@ html.wide, html.wide body { height: 100%; overflow: hidden; }
 .restore { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 44px; margin-top: 6px; border-radius: 12px; color: var(--tx-2); font-size: .875rem; font-weight: 600; }
 .restore .ic { width: 1rem; height: 1rem; }
 .restore:active { background: var(--s2); }
-.trk-label { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 8px; min-height: 40px; text-align: left; }
+.trk-label { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: baseline; align-content: center; gap: 2px 8px; min-height: 40px; text-align: left; }
+/* подпись шкалы: имя до двух строк по слогам, счёт уходит под него, если рядом не влез; строка по центру кнопки */
+.trk-label .trk-name { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; white-space: normal; overflow-wrap: break-word; -webkit-hyphens: auto; hyphens: auto; line-height: 1.25; }
 .trk-count { color: var(--tx-2); font-size: .8125rem; font-weight: 600; font-variant-numeric: tabular-nums; }
 .trk-pips .trk-row { flex-wrap: wrap; }
 .pips { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 2px; margin-left: auto; }
@@ -328,12 +356,12 @@ html.wide, html.wide body { height: 100%; overflow: hidden; }
 .add-row:active { background: var(--s2); }
 .groups { display: flex; flex-direction: column; gap: 20px; }
 .grp-h { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 40px; margin-bottom: 6px; text-align: left; }
-.grp-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 700 1rem/1.2 var(--serif); letter-spacing: .12em; text-transform: uppercase; color: var(--gold); }
+.grp-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 700 1.09375rem/1.2 var(--caps); letter-spacing: .08em; text-transform: uppercase; color: var(--gold); }
 .grp-n { flex: none; font-size: .75rem; font-weight: 600; color: var(--tx-3); font-variant-numeric: tabular-nums; }
 .grp-chev { color: var(--tx-3); transition: transform .2s; width: 1.125rem; height: 1.125rem; }
 .grp.closed .grp-chev { transform: rotate(-90deg); }
 .grp-h.edit { gap: 4px; }
-.grp-in { flex: 1; min-width: 0; font: 700 1rem var(--serif); letter-spacing: .08em; text-transform: uppercase; color: var(--gold); }
+.grp-in { flex: 1; min-width: 0; font: 700 1.09375rem var(--caps); letter-spacing: .08em; text-transform: uppercase; color: var(--gold); }
 html.editing .grp { padding: 6px 8px 8px; margin: 0 -8px; border: 1px dashed var(--gold-line); border-radius: 16px; }
 
 /* поиск */
@@ -430,6 +458,7 @@ input[type="search"]::-webkit-search-cancel-button, input[type="search"]::-webki
 /* выбор */
 .seg { display: flex; gap: 2px; padding: 3px; border-radius: 13px; background: var(--s2); border: 1px solid var(--line); }
 .seg button { flex: 1; min-width: 0; min-height: 40px; padding: 0 4px; border-radius: 10px; font-size: .8125rem; font-weight: 600; color: var(--tx-2); transition: background .15s, color .15s; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.track-sheet .seg button { flex: 1 1 auto; }   /* «Урон · Лечение · Временные · Задать»: ширина по словам, «Временные» на 360 целиком (1.2.0) */
 .seg button.on { background: var(--sheet-bg); color: var(--gold); box-shadow: 0 1px 4px rgba(0, 0, 0, .25), inset 0 0 0 1px var(--gold-line); }
 :root[data-theme="light"] .seg button.on { background: #fff; box-shadow: 0 1px 4px rgba(60, 40, 10, .12), inset 0 0 0 1px var(--gold-line); }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
@@ -781,14 +810,13 @@ html.kb-open .sheet-f { padding-bottom: 10px; }
 /* ---------- блоки: свернуть, шапка, плотно, компактно ---------- */
 .blk-n { flex: none; min-width: 1.5rem; height: 1.375rem; padding: 0 6px; border-radius: 999px; display: grid; place-items: center; background: var(--gold-soft); color: var(--gold); font-size: .75rem; font-weight: 700; font-variant-numeric: tabular-nums; }
 .blk-cell.folded .blk-h { margin-bottom: 0; }
-.blk-head .hero-head { padding: 2px 2px 4px; }
-.hero-head.compact { gap: 12px; }
+.hero-head.compact { column-gap: 12px; min-height: 44px; }
 .hero-head.compact::before { left: -20px; top: -30px; width: 140px; height: 120px; }
-.hero-head.compact .hero-name { font-size: 1.375rem; -webkit-line-clamp: 1; }
+.hero-head.compact .hero-name { font-size: 1.375rem; max-height: 1.05em; white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
 .hero-head.compact .hero-sub { margin-top: 2px; font-size: .8125rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .hero-head.compact .pt-lvl { min-width: 1.375rem; height: 1.375rem; right: -6px; bottom: -4px; padding: 0 .3125rem; font-size: .75rem; }
 .blocks.dense { grid-auto-flow: row dense; }
-html.compact .blk-cell { --pad-b: .75rem; }
+html.compact .blk-cell { --pad-b: .5rem; }
 html.compact .blk-h { min-height: 30px; margin-bottom: 6px; }
 html.compact .blk-tb { min-height: 30px; }
 html.compact .blk-act { height: 30px; min-width: 30px; }
@@ -801,7 +829,8 @@ html.compact .trk-health .trk-num b { font-size: 1.5rem; }
 html.compact .row, html.compact .row-main { min-height: 44px; }
 html.compact .row-main { padding-top: 6px; padding-bottom: 6px; }
 html.compact .groups { gap: 14px; }
-html.compact .panes.one .pane { padding-top: 10px; }
+html.compact .panes.one .pane { padding-top: calc(var(--tb-h) + 10px); }
+html.compact .tb-auto .panes.one .pane { padding-top: calc(env(safe-area-inset-top) + 8px); }
 
 /* ---------- правка листа: рамка и кнопки лежат поверх, размер блока тот же ---------- */
 html.editing .blk-cell::after { content: ''; position: absolute; z-index: 1; inset: -4px 2px calc(var(--pad-b) - 4px); border: 1.5px dashed var(--gold-line); border-radius: calc(var(--r) + 4px); pointer-events: none; }
@@ -844,10 +873,9 @@ html.editing .trk-pm, html.editing .trk .pips, html.editing .trk .stepper { poin
 .tracks.slim .trk.pm .trk-row { gap: 6px; }
 .tracks.slim .trk-pm { width: 32px; height: 32px; border-radius: 9px; }
 .tracks.slim .trk-pm .ic { width: 1.0625rem; height: 1.0625rem; }
-@container (max-width: 240px) {
-  .tracks.slim .trk.pm .trk-top { flex-direction: column; align-items: flex-start; gap: 0; }
-  .tracks.slim .trk.pm .trk-name { max-width: 100%; }
-}
+/* узкие шкалы с ±: имя над числом всегда (раньше только до 240 px — на 250–270 px оставалось «Здо…») */
+.tracks.slim .trk.pm .trk-top { flex-direction: column; align-items: flex-start; gap: 0; }
+.tracks.slim .trk.pm .trk-name { max-width: 100%; }
 .tracks.slim .trk-pips .trk-label { flex: 1 1 100%; min-height: 24px; }
 
 /* ---------- плитки: подпись влезает целиком ---------- */
@@ -936,7 +964,7 @@ button.tab-ic.on { box-shadow: inset 0 0 0 1px var(--gold-line); }
 /* ---------- лист текстом, вставить списком ---------- */
 .as-text { height: min(56vh, 520px); overflow-y: auto; white-space: pre-wrap; font: .8125rem/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
 .paste-prev { margin-top: 12px; }
-.pp-g { padding: 10px 14px 2px; font: 700 .875rem/1.2 var(--serif); letter-spacing: .1em; text-transform: uppercase; color: var(--gold); }
+.pp-g { padding: 10px 14px 2px; font: 700 .9375rem/1.2 var(--caps); letter-spacing: .08em; text-transform: uppercase; color: var(--gold); }
 .pp-r { min-height: 40px; padding: 6px 14px; gap: 10px; }
 .pp-r .row-t { flex: 1; min-width: 0; }
 .pp-v { flex: none; font-weight: 700; color: var(--tx-2); font-variant-numeric: tabular-nums; }
@@ -954,11 +982,12 @@ button.tab-ic.on { box-shadow: inset 0 0 0 1px var(--gold-line); }
 .gl-top { flex: none; display: flex; align-items: center; gap: 8px; min-height: var(--tb-h); padding: env(safe-area-inset-top) calc(var(--gut-r) - 8px) 0 var(--gut); border-bottom: 1px solid var(--line); background: var(--bar-bg); }
 .gl-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 700 1.5rem/1.1 var(--serif); }
 .gl-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; width: 100%; max-width: 760px; margin: 0 auto; padding: 16px var(--gut-r) calc(28px + env(safe-area-inset-bottom)) var(--gut); display: flex; flex-direction: column; gap: 22px; }
-.gl-cap { margin: 0 0 10px; font: 700 .9375rem/1.2 var(--serif); letter-spacing: .14em; text-transform: uppercase; color: var(--gold); }
+.gl-cap { margin: 0 0 10px; font: 700 1.0625rem/1.2 var(--caps); letter-spacing: .08em; text-transform: uppercase; color: var(--gold); }
 .glance .trk { padding: 12px 14px; }
 .glance .trk-pm { width: 48px; height: 48px; border-radius: 14px; }
 .glance .trk-pm .ic { width: 1.5rem; height: 1.5rem; }
 .glance .trk-name { font-size: 1.0625rem; }
+@media (max-width: 380px) { .glance .trk.pm .trk-top { flex-direction: column; align-items: flex-start; gap: 0; } }   /* 360: «Здоровье» над числом, а не «Зд…» */
 .glance .trk-num b { font-size: 1.625rem; }
 .glance .trk-health .trk-num b { font-size: 2.125rem; }
 .glance .bar { height: 10px; }
@@ -989,3 +1018,73 @@ html.wide.kb-open .sheet { max-height: calc(var(--vvh, 100dvh) - 16px); }
   .cond-count { flex-direction: column; align-items: flex-start; gap: 4px; padding: 8px 10px; }
   .cond-count span { -webkit-line-clamp: 3; -webkit-hyphens: auto; hyphens: auto; overflow-wrap: anywhere; }
 }
+
+/* ========== 1.2.0: дизайн ========== */
+/* ---------- тонкая строка сверху: над шапкой её нет, выезжает, когда имя ушло за край ---------- */
+.topbar.auto { transform: translateY(-100%); opacity: 0; pointer-events: none; transition: transform .24s cubic-bezier(.2, .8, .2, 1), opacity .18s ease; }
+.topbar.auto.show { transform: none; opacity: 1; pointer-events: auto; }
+.tb-hero { transition: opacity .2s ease; }
+.tb-hero.quiet { opacity: 0; pointer-events: none; }   /* закреплённая строка: имя видно в шапке — здесь не дублируем */
+.tb-cond { background: var(--violet-soft); }
+.tb-cond .ic { color: var(--violet); fill: none; stroke-width: 2; }
+/* за статусной строкой iPhone (чёрная прозрачная) — подложка, чтобы лист не просвечивал под часами */
+.app::before { content: ''; position: fixed; z-index: 19; top: 0; left: 0; right: 0; height: env(safe-area-inset-top); background: var(--bar-bg); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); pointer-events: none; }
+/* планшет: строка живёт над колонкой героя */
+.pane-wrap { position: relative; min-width: 0; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+.pane-wrap > .pane { flex: 1; }
+.wide .topbar { position: absolute; padding-left: 12px; padding-right: 12px; }
+.wide .tb-pinned .pane-hero { padding-top: calc(var(--tb-h) + 16px); }
+@media (prefers-reduced-motion: reduce) { .topbar.auto { transition: none; } }
+/* портрет в строке не наезжает на шкалы: строка тесная — сжимаются шкалы, портрет остаётся */
+.tb-hero { min-width: 44px; overflow: hidden; }
+/* планшет: строка в колонке героя (340–420 px) — тесные правила как у телефона до 520 px */
+.wide .topbar.with-hp .tb-name { display: none; }
+.wide .topbar.two, .wide .topbar.undo { gap: 2px; }
+.wide .topbar.two .tb-hp { padding: 0 9px; }
+.wide .topbar.two .tb-hp span, .wide .topbar.two .tb-hp i { display: none; }
+.wide .topbar.undo .icon-btn { width: 38px; }
+.wide .topbar.undo .tb-hero { padding: 0 4px; }
+
+/* ---------- шапка: узкая — портрет и кнопки строкой, имя и подпись под ними ---------- */
+@container (max-width: 18.99rem) {
+  .hero-head { grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "pt act" "name name" "sub sub" "cn cn"; align-items: start; column-gap: 8px; }
+  .hh-main { display: contents; }
+  .hh-act { grid-area: act; float: none; justify-self: end; }
+  .hero-head .hero-name { grid-area: name; margin-top: 10px; font-size: 1.375rem; }
+  .hero-head .hero-sub { grid-area: sub; margin-top: 3px; font-size: .8125rem; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .hh-conds { grid-area: cn; }
+}
+/* шапка телефона 360–375: имя мельче, чтобы «Имя Фамилия» влезало в две строки без «…» */
+@container (min-width: 19rem) and (max-width: 21.49rem) { .hero-head .hero-name { font-size: 1.625rem; } }
+/* метки состояний в шапке */
+.hh-conds { clear: right; margin-top: 10px; gap: 6px 5px; pointer-events: none; }
+.hh-conds .cond { height: 30px; padding: 0 6px 0 10px; border-radius: 15px; font-size: .8125rem; gap: 3px; }
+.hh-conds .cond .ic { width: .875rem; height: .875rem; }
+.hh-conds .cond.add { padding: 0 11px 0 8px; font-size: .8125rem; }
+.hh-conds .cond.add.round { width: 30px; padding: 0; justify-content: center; }
+
+/* ---------- заголовки блоков: плотно к своему блоку; у карточек (снаряжение, заметка) — на верхней кромке ---------- */
+.blk:not(.bare) { padding-top: 4px; }
+.blk-h { min-height: 26px; margin-bottom: 6px; }
+.blk-tb { min-height: 26px; }
+.blk-act { margin: -5px 0; }
+/* карточка с заголовком на кромке: сам блок становится карточкой, заголовок и «+» вырезают кромку под собой */
+.blk-gear:not(.bare), .blk-note:not(.bare) { position: relative; margin-top: 12px; padding: 0; border-radius: var(--r); background: var(--s1); border: 1px solid var(--line); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .025); }
+.blk-gear:not(.bare) > .blk-h, .blk-note:not(.bare) > .blk-h { position: relative; height: 26px; min-height: 0; margin: -14px 13px -2px 12px; gap: 6px; }   /* по бокам отступ не меньше скругления: срез под заголовком и «+» не вылезает за угол */
+/* верхняя половина прозрачная (под ней страница с её свечением), нижняя цвета карточки — прячет кромку под заголовком */
+.blk-gear:not(.bare) .blk-t, .blk-note:not(.bare) .blk-t { flex: 0 1 auto; max-width: calc(100% - 40px); padding: 0 8px 0 4px; background: linear-gradient(transparent 13px, var(--s1) 13px); }
+.blk-gear:not(.bare) .blk-tb, .blk-note:not(.bare) .blk-tb { min-height: 26px; }
+.blk-gear:not(.bare) .blk-line, .blk-note:not(.bare) .blk-line { display: block; align-self: center; margin: 1px -6px 0 -8px; }   /* золото по кромке от заголовка, гаснет к «+» */
+.blk-gear:not(.bare) .blk-act, .blk-note:not(.bare) .blk-act { height: 26px; min-width: 26px; margin: 0; padding: 0 5px; border-radius: 0; background: linear-gradient(transparent 13px, var(--s1) 13px); }
+.blk-gear:not(.bare) .blk-act::after, .blk-note:not(.bare) .blk-act::after { content: ''; position: absolute; inset: -6px -4px; }
+.blk-gear:not(.bare) .blk-act, .blk-note:not(.bare) .blk-act { position: relative; }
+.blk-gear:not(.bare) .gear-list, .blk-note:not(.bare) .note-blk { border: 0; background: none; box-shadow: none; }
+.blk-gear:not(.bare) .gear-list > .row:first-child::before { display: none; }
+.blk-note:not(.bare) .note-blk { padding-top: 10px; }
+.blk-gear:not(.bare) .gear-tiles { padding: 10px 8px 8px; }
+.blk-gear:not(.bare) > .blk-b > .vw > .blk-empty { margin: 8px; width: calc(100% - 16px); }
+/* свёрнутая карточка — просто строка заголовка */
+.blk-cell.folded .blk-gear:not(.bare), .blk-cell.folded .blk-note:not(.bare) { margin-top: 0; padding-top: 4px; background: none; border-color: transparent; box-shadow: none; }
+.blk-cell.folded .blk-gear:not(.bare) > .blk-h, .blk-cell.folded .blk-note:not(.bare) > .blk-h { margin: 0; }
+.blk-cell.folded .blk-gear:not(.bare) .blk-t, .blk-cell.folded .blk-note:not(.bare) .blk-t, .blk-cell.folded .blk-gear:not(.bare) .blk-act, .blk-cell.folded .blk-note:not(.bare) .blk-act { background: none; padding-left: 0; }
+html.compact .blk-h, html.compact .blk-tb { min-height: 24px; }

@@ -362,7 +362,7 @@ function Wallet() {
           </button>
           ${edit ? html`<${Grip} onDrop=${onDrop} grid=${true} />` : null}
         </div>`)}
-      ${money.length ? html`<button class="coin add round" onClick=${add} aria-label="Добавить монеты"><${Icon} n="plus" /></button>`
+      ${money.length ? edit ? html`<button class="coin add round" onClick=${add} aria-label="Добавить монеты"><${Icon} n="plus" /></button>` : null   /* новая валюта — редкость: «+» в правке, ряд монет не переносится ради него (1.2.0) */
         : html`<button class="coin add" onClick=${add}><${Icon} n="coins" /><span>Добавить монеты</span></button>`}
     </div>`;
 }

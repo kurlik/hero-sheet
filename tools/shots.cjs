@@ -63,12 +63,13 @@ const OVERFLOW = () => {
     const tab = async t => { if (phone) await p.click(`.tabbar .tab:has-text("${t}")`); else if (t !== 'Герой') { const s = p.locator(`.side-tabs button:has-text("${t}")`); if (await s.count()) await s.first().click(); } await p.waitForTimeout(250); };
     const close = async () => { await p.keyboard.press('Escape'); await p.waitForTimeout(300); };
     await snap('hero');
+    if (phone) { await p.evaluate(() => window.scrollTo(0, 420)); await snap('hero-scrolled', false); await p.evaluate(() => window.scrollTo(0, 0)); await p.waitForTimeout(300); }
     await p.click('.trk-health .trk-main'); await p.click('.kp:has-text("7")'); await snap('sheet-dmg', false); await close();
     await p.click('.tile >> nth=1'); await snap('sheet-stat', false); await close();
     await p.click('.trk-pips .trk-label >> nth=0'); await p.click('text=Настроить шкалу'); await snap('sheet-track-edit', false); await close();
     await p.click('.hero-head'); await snap('sheet-profile', false);
     await p.click('text=Сменить портрет'); await snap('sheet-portrait', false); await close();
-    await p.click('[aria-label^="Правка листа"]'); await snap('hero-edit'); await p.click('.topbar .btn.primary'); await p.waitForTimeout(250);
+    await p.click('[aria-label^="Правка листа"]'); await snap('hero-edit'); await p.click('.edit-done'); await p.waitForTimeout(250);
     // виды блоков: кольцо здоровья отдельным виджетом, узкие состояния и «Бой», тонкие шкалы, кольца и числа, журнал
     await p.evaluate(() => {
       const k = Object.keys(localStorage).find(x => x.startsWith('lh:hero:'));
@@ -79,6 +80,9 @@ const OVERFLOW = () => {
       if (!h.blocks.some(b => b.type === 'head')) h.blocks.unshift({ id: 'hd', type: 'head', title: '', w: 12, h: 0, view: 'auto', bare: true, fold: false });
       h.v = 2;
       const hd = h.blocks.find(b => b.type === 'head'); hd.w = 8;
+      // 1.2.0: состояния внутри шапки (свой блок; «Состояния» b2 остаются в сетке)
+      h.blocks.push({ id: 'w5', type: 'conds', title: 'В шапке', w: 4, h: 0, view: 'auto', bare: true, fold: false, tap: '', items: [{ id: 'c8', name: 'Благословение' }, { id: 'c9', name: 'Ослеплена' }] });
+      hd.inner = 'w5';
       h.blocks.splice(h.blocks.indexOf(hd) + 1, 0, { id: 'w1', type: 'tracks', title: 'Здоровье', w: 4, h: 0, view: 'auto', bare: true, items: [{ ...tr[0], id: 'w1t' }] });
       by('b2').w = 4; by('b4').w = 4; by('b1').w = 7; by('b5').w = 5;
       h.blocks.push({ id: 'w2', type: 'tracks', title: 'Кольца', w: 12, h: 0, view: 'ring', bare: false, items: tr.map(t => ({ ...t, id: t.id + 'r' })) });
@@ -93,7 +97,7 @@ const OVERFLOW = () => {
     await snap('hero-widgets');
     await p.click('[aria-label^="Правка листа"]'); await snap('hero-widgets-edit');
     await p.click('[aria-label="Настроить блок"] >> nth=0'); await snap('sheet-block-cfg', false); await close();
-    if (await p.locator('.topbar.editing').count()) { await p.click('.topbar .btn.primary'); await p.waitForTimeout(250); }
+    if (await p.locator('.edit-done').count()) { await p.click('.edit-done'); await p.waitForTimeout(250); }
     await p.click('.cond-count'); await snap('sheet-conds-list', false); await close();
     await p.click('[aria-label="Меню"]'); await p.click('.menu-row:has-text("Журнал изменений")'); await snap('sheet-journal', false); await close();
     // 1.1: снаряжение, имена, «За столом», вкладки, вставка списком, лист текстом

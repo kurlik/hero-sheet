@@ -1,13 +1,13 @@
 // Экран «Герой»: блоки (шапка, характеристики, шкалы, состояния, снаряжение, заметки) и их шторки.
 import { html, useState, useRef, useEffect, useLayoutEffect, useMemo } from './vendor/preact-htm.js';
-import { S, hero, change, openSheet, pushPage, backPage, closeSheet, buzz, toast, snapshot, offerUndo, settings, whenClosed } from './store.js';
+import { S, hero, change, openSheet, pushPage, backPage, closeSheet, buzz, toast, snapshot, offerUndo, settings, whenClosed, toggleEdit, backupStale } from './store.js';
 import {
   Icon, Frame, Field, AutoText, Segmented, Stepper, HoldBtn, Keypad, Empty, Grip, Toggle, moveIn, registerSheet, primeKeyboard, useAutoFocus,
   remPx, useWidth, tileCols,
 } from './ui.js';
 import {
   uid, BLOCK_TYPES, TRACK_KINDS, COLORS, newBlock, newTrack, newStat, stepValue, hasPlus, nextPlus, pretty, dndMod, hasNumber, applyTrack,
-  RACES, CLASSES, portraitSrc, portraitUrl, GRID, clampW, clampH, levelField, statView, BLOCK_VIEWS,
+  RACES, CLASSES, portraitSrc, portraitUrl, GRID, clampW, clampH, levelField, statView, BLOCK_VIEWS, headBlock, headInner,
 } from './model.js';
 import { GearBody, addSlot } from './gear.js';
 import { nameIdeas, NAME_STYLES, guessStyle, guessSex } from './names.js';
@@ -40,15 +40,18 @@ export const scrollToBlock = bid => whenClosed(() => {
   const el = document.querySelector(`[data-bid="${bid}"]`);
   if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
 });
+// Блоки в сетке: всё, кроме того, что живёт внутри шапки
+export const gridBlocks = h => { const inn = headInner(h); return inn ? h.blocks.filter(b => b !== inn) : h.blocks; };
 export function HeroPane() {
   const h = hero();
   const edit = S.ui.edit;
   const content = h.blocks.some(b => b.type !== 'head');
+  const list = gridBlocks(h);
   return html`
     <div class="pane-in hero-pane">
-      ${h.blocks.length ? html`
+      ${list.length ? html`
         <div class=${'blocks' + (settings().dense ? ' dense' : '')}>
-          ${h.blocks.map(b => html`<${Block} key=${b.id} b=${b} edit=${edit} />`)}
+          ${list.map(b => html`<${Block} key=${b.id} b=${b} edit=${edit} />`)}
         </div>` : null}
       ${!content ? html`
         <${Empty} icon="layers" title="Лист пока пуст"
@@ -61,30 +64,50 @@ export function HeroPane() {
     </div>`;
 }
 
-// Шапка героя — тоже блок: ширина, вид, рядом можно поставить любой блок (или ничего)
+// ✎ и ☰ (в правке — «Готово» и ☰): в шапке, а когда шапка ушла за край — в тонкой строке сверху (1.2.0)
+// head: в шапке «Готово» — круглая золотая галочка на месте ✎ (шапка не перестраивается при входе в правку)
+export function BarBtns({ head } = {}) {
+  const h = hero();
+  const stale = backupStale(h);
+  return html`
+    ${S.ui.edit ? head ? html`
+      <button class="icon-btn edit-done round" aria-label="Готово: выйти из правки" onClick=${toggleEdit}><${Icon} n="check" /></button>` : html`
+      <button class="btn primary sm edit-done" onClick=${toggleEdit}><${Icon} n="check" /> Готово</button>` : html`
+      <button class="icon-btn" aria-label="Правка листа: порядок, названия, удаление" onClick=${toggleEdit}><${Icon} n="pencil" /></button>`}
+    <button class=${'icon-btn' + (stale ? ' has-dot' : '')} aria-label=${stale ? 'Меню (пора сохранить копию героя)' : 'Меню'} onClick=${() => openSheet('menu')}><${Icon} n="menu" /></button>`;
+}
+
+// Шапка героя — тоже блок: ширина, вид, рядом можно поставить любой блок (или ничего).
+// С 1.2.0 в ней же ✎ и ☰ (верхней строки над шапкой нет) и, по желанию, «Состояния» внутри.
+// Касание шапки (мимо кнопок и меток) — профиль: под всем лежит одна большая кнопка.
 function HeadBody({ b }) {
   const h = hero();
   const ref = useRef(null);
   const view = useView(b, ref);
   const lvl = levelField(h);
   const small = view === 'compact';
+  const inner = headInner(h);
+  const own = !settings().undoBar;   // с кнопками отмены сверху строка закреплена, ✎ ☰ живут в ней
   return html`
     <div class="vw" ref=${ref}>
-      <button class=${'hero-head' + (small ? ' compact' : '')} onClick=${() => openSheet('profile')} aria-label="Профиль героя">
+      <div class=${'hero-head' + (small ? ' compact' : '') + (own ? ' with-act' : '') + (inner ? ' with-conds' : '')}>
+        <button class="hh-cover" onClick=${() => openSheet('profile')} aria-label=${'Профиль героя: ' + (h.name || 'без имени')}></button>
         <span class="pt-wrap">
           <${Portrait} h=${h} size=${small ? 'm' : 'l'} />
           ${lvl ? html`<span class="pt-lvl" aria-label=${'Уровень ' + lvl.v.trim()}>${lvl.v.trim()}</span>` : null}
         </span>
-        <div class="hero-id">
+        <div class="hh-main">
+          ${own ? html`<div class="hh-act"><${BarBtns} head=${true} /></div>` : null}
           <div class=${'hero-name' + (h.name ? '' : ' ph')}>${h.name || 'Безымянный герой'}</div>
           <div class="hero-sub">${subtitle(h) || 'Коснись, чтобы вписать расу, класс, уровень…'}</div>
+          ${inner ? html`<${CondChips} b=${inner} head=${true} />` : null}
         </div>
-        <${Icon} n="chevron-right" cls="hero-go" />
-      </button>
+      </div>
     </div>`;
 }
 
-const ROW_REM = 0.5, PAD_REM = 1.25;   // ряд сетки и отступ под блоком (входит в его высоту)
+const ROW_REM = 0.5, PAD_REM = .875;   // ряд высоты блока (b.h) и зазор под блоком (входит в его высоту)
+const SUB = GRID.sub, CSS_ROW = ROW_REM / SUB;   // в CSS ряд мельче: зазоры между блоками ровные
 // подсказка у пальца без дробей (решение Андрея 03.12): ширину и так видно
 const sizeText = b => (b.w >= GRID.cols ? 'Во всю ширину · ' : '') + (b.h > 0 ? 'своя высота' : 'высота по содержимому');
 
@@ -164,7 +187,7 @@ function Block({ b, edit }) {
       // у своей высоты блок растянут (min-height: 100%) — меряем его без растяжки
       let ht;
       if (fixed) { const was = el.style.minHeight; el.style.minHeight = '0px'; ht = el.offsetHeight; el.style.minHeight = was; } else ht = el.offsetHeight;
-      const n = Math.max(1, Math.ceil((ht + pad) / (rem * ROW_REM) - 0.01));
+      const n = Math.max(1, Math.ceil((ht + pad) / (rem * CSS_ROW) - 0.01));
       setAutoRows(a => (a === n ? a : n));
     };
     measure();
@@ -175,7 +198,8 @@ function Block({ b, edit }) {
     return () => { cancelAnimationFrame(raf); ro.disconnect(); };
   }, [fixed, folded, settings().compact]);
   const title = b.title || T.title;
-  const onDropBlock = (from, to) => change(hh => moveIn(hh.blocks, from, to), 'Блок перемещён');
+  // места считаются по блокам в сетке: блок внутри шапки в ней не стоит
+  const onDropBlock = (from, to) => change(hh => { const vis = gridBlocks(hh); moveIn(hh.blocks, hh.blocks.indexOf(vis[from]), hh.blocks.indexOf(vis[to])); }, 'Блок перемещён');
   const del = () => change(hh => { hh.blocks = hh.blocks.filter(x => x.id !== b.id); }, isHead ? 'Шапка убрана. Вернуть: «Добавить блок» → «Шапка»' : `Блок «${title}» удалён`);
   const fold = () => { buzz(); change(hh => { const x = findBlock(hh, b.id); x.fold = !x.fold; }); };
   let action = null;
@@ -185,7 +209,7 @@ function Block({ b, edit }) {
   if (b.type === 'gear') action = html`<button class="blk-act" aria-label="Добавить слот" onClick=${() => addSlot(b.id)}><${Icon} n="plus" /></button>`;
   if (b.type === 'note') action = html`<button class="blk-act" aria-label="Изменить заметку" onClick=${() => { primeKeyboard(); openSheet('note-block', { bid: b.id }); }}><${Icon} n="pencil" /></button>`;
   const n = b.items ? b.items.length : 0;
-  const rows = fixed ? Math.max(b.h, autoRows || 0) : autoRows || 12;
+  const rows = fixed ? Math.max(b.h * SUB, autoRows || 0) : autoRows || 12 * SUB;
   return html`
     <div class=${'blk-cell' + (fixed ? ' fixed' : '') + (rs ? ' resizing' : '') + (folded ? ' folded' : '')} data-dg data-bid=${b.id}
       style=${`grid-column:span ${Math.min(b.w || GRID.cols, GRID.cols)};grid-row:span ${rows}`}>
@@ -194,7 +218,7 @@ function Block({ b, edit }) {
         <header class="blk-h">
           <h3 class="blk-t">
             <button class="blk-tb" aria-expanded=${folded ? 'false' : 'true'} onClick=${edit ? () => openSheet('block-cfg', { bid: b.id, focus: 'title' }) : fold}
-              aria-label=${edit ? `Название блока «${title}»: изменить` : folded ? `Развернуть «${title}»` : `Свернуть «${title}»`}>${title}</button>
+              aria-label=${edit ? `Название блока «${title}»: изменить` : folded ? `Развернуть «${title}»` : `Свернуть «${title}»`}><span class="blk-tt">${title}</span></button>
           </h3>
           ${folded && n ? html`<span class="blk-n">${n}</span>` : null}
           <span class="blk-line"></span>
@@ -251,7 +275,7 @@ function BlockCfg({ bid, focus, depth }) {
           <${Segmented} cls="seg-view" value=${b.view} options=${views} onChange=${v => set('view', v)} />
           <p class="field-note">${b.view === 'auto' ? 'Сам меняется от размера: в широком блоке подробно, в узком компактно.' : 'Закреплён и не меняется от размера блока.'}</p>
         </div>` : null}
-      ${isHead ? html`<${HeadSide} b=${b} />` : html`
+      ${isHead ? html`<${HeadSide} b=${b} /><${HeadInside} b=${b} />` : html`
         <div class="field"><span class="field-l">Высота</span>
           <${Segmented} value=${b.h > 0 ? 'fixed' : 'auto'} options=${[['auto', 'По содержимому'], ['fixed', 'Своя']]}
             onChange=${v => set('h', v === 'auto' ? 0 : clampH(b.h || rowsNow()))} />
@@ -259,6 +283,7 @@ function BlockCfg({ bid, focus, depth }) {
         </div>
         <${Toggle} on=${!b.bare} label="Показывать заголовок" hint="Без заголовка блок выглядит как чистый виджет" onChange=${v => set('bare', !v)} />
         ${b.bare ? null : html`<${Toggle} on=${!!b.fold} label="Свёрнут" hint="Видно только заголовок. Свернуть и развернуть можно касанием заголовка" onChange=${v => set('fold', v)} />`}
+        ${b.type === 'conds' && headBlock(h) ? html`<${Toggle} on=${headInner(h) === b} label="В шапке" hint="Метки под именем героя, отдельный блок из листа уходит" onChange=${v => putInHead(b.id, v)} />` : null}
         ${b.type === 'conds' ? html`<${Toggle} on=${b.tap === 'open'} label="Касание метки открывает её"
           hint=${b.tap === 'open' ? 'Можно поставить число (Истощение 2) и заметку. Снять — там же' : 'Сейчас касание сразу снимает метку'} onChange=${v => set('tap', v ? 'open' : '')} />` : null}`}
     <//>`;
@@ -266,10 +291,11 @@ function BlockCfg({ bid, focus, depth }) {
 // Что стоит рядом с шапкой: любой блок (переезжает вплотную) или ничего (шапка во всю ширину)
 function HeadSide({ b }) {
   const h = hero();
-  const i = h.blocks.indexOf(findBlock(h, b.id));
-  const next = h.blocks[i + 1];
+  const vis = gridBlocks(h);
+  const i = vis.indexOf(findBlock(h, b.id));
+  const next = vis[i + 1];
   const cur = b.w < GRID.cols && next && next.w <= GRID.cols - b.w ? next.id : '';
-  const others = h.blocks.filter(x => x.type !== 'head');
+  const others = vis.filter(x => x.type !== 'head');
   const pick = id => {
     buzz();
     change(hh => {
@@ -290,6 +316,33 @@ function HeadSide({ b }) {
       </div>
       <p class="field-note">${others.length ? 'Выбранный блок встанет справа от шапки. Например, «Шкалы»: в узком месте они сами станут кольцами.' : 'Добавь блок, и его можно будет поставить рядом с шапкой.'}</p>
     </div>`;
+}
+// Что внутри шапки (1.2.0): «Состояния» метками под именем — или ничего
+const putInHead = (bid, on) => change(hh => { const hd = headBlock(hh); if (hd) hd.inner = on ? bid : ''; },
+  on ? 'Состояния теперь в шапке' : 'Состояния снова отдельным блоком');
+function HeadInside({ b }) {
+  const h = hero();
+  const conds = h.blocks.filter(x => x.type === 'conds');
+  const inn = headInner(h);
+  const cur = inn ? inn.id : '';
+  const pick = id => {
+    buzz();
+    if (id !== 'new') { putInHead(id, !!id); return; }
+    const nb = newBlock('conds');
+    change(hh => { hh.blocks.push(nb); headBlock(hh).inner = nb.id; }, 'Состояния теперь в шапке');
+  };
+  return html`
+    <div class="field head-inside"><span class="field-l">В шапке</span>
+      <div class="chips mt0">
+        <button class=${'chip' + (cur ? '' : ' on')} onClick=${() => pick('')}>Ничего</button>
+        ${conds.length ? conds.map(x => html`<button key=${x.id} class=${'chip' + (cur === x.id ? ' on' : '')} onClick=${() => pick(x.id)}>${x.title || 'Состояния'}</button>`)
+          : html`<button class="chip" onClick=${() => pick('new')}><${Icon} n="plus" />Состояния</button>`}
+      </div>
+      <p class="field-note">Состояния встанут метками под именем: «Отравлен», «Концентрация». Блок со всеми метками и настройками никуда не денется: выбери «Ничего», и он вернётся в лист.</p>
+    </div>
+    ${inn ? html`<${Toggle} on=${inn.tap === 'open'} label="Касание метки открывает её"
+      hint=${inn.tap === 'open' ? 'Можно поставить число (Истощение 2) и заметку. Снять — там же' : 'Сейчас касание сразу снимает метку'}
+      onChange=${v => change(hh => { findBlock(hh, inn.id).tap = v ? 'open' : ''; })} />` : null}`;
 }
 registerSheet('block-cfg', BlockCfg);
 
@@ -565,7 +618,7 @@ function Track({ t, bid, edit, onDrop, slim }) {
           <button class="trk-main" onClick=${() => (edit ? openSheet('track-edit', { bid, tid: t.id }) : open(big ? 'dmg' : 'sub'))}
             aria-label=${`${what}: ${t.cur}${t.max > 0 ? ' из ' + t.max : ''}. Ввести число`}>
             <span class="trk-top">
-              <span class="trk-name">${big ? html`<${Icon} n="heart" cls="trk-ic" />` : null}${what}</span>
+              <span class="trk-name">${big ? html`<${Icon} n="heart" cls="trk-ic" />` : null}<span class="trk-nm">${what}</span></span>
               <span class="trk-num"><b class=${'num' + (bumped ? ' bump' : '')} key=${t.cur}>${t.cur}</b>${t.max > 0 ? html`<span class="trk-max">/${t.max}</span>` : null}
                 ${t.temp > 0 ? html`<span class="trk-temp"><${Icon} n="shield" />${t.temp}</span>` : null}</span>
             </span>
@@ -739,24 +792,31 @@ function KindPreview({ k }) {
 }
 
 // ---------- состояния ----------
-const condLabel = c => (c.n > 0 ? `${c.name} ${c.n}` : c.name);
+export const condLabel = c => (c.n > 0 ? `${c.name} ${c.n}` : c.name);
 export function CondsBody({ b }) {
   const ref = useRef(null);
   const view = useView(b, ref);
-  const rm = c => { buzz(); change(hh => { const bb = findBlock(hh, b.id); bb.items = bb.items.filter(x => x.id !== c.id); }, `Снято: ${condLabel(c)}`); };
-  const tap = c => (b.tap === 'open' ? openSheet('cond', { bid: b.id, cid: c.id }) : rm(c));
   const n = b.items.length;
   return html`
     <div class="vw" ref=${ref}>
       ${view === 'count' ? html`
         <button class=${'cond-count' + (n ? '' : ' none')} onClick=${() => openSheet('cond-add', { bid: b.id, list: true })}>
           <b>${n}</b><span>${n ? b.items.map(condLabel).join(', ') : 'Нет состояний'}</span>
-        </button>` : html`
-        <div class="conds">
-          ${b.items.map(c => html`<button key=${c.id} class=${'cond' + (b.tap === 'open' ? ' open' : '')} onClick=${() => tap(c)}
-            aria-label=${(b.tap === 'open' ? 'Открыть: ' : 'Снять: ') + condLabel(c)}>${c.name}${c.n > 0 ? html`<b class="cond-n">${c.n}</b>` : null}${c.note ? html`<i class="cond-dot"></i>` : null}<${Icon} n=${b.tap === 'open' ? 'chevron-right' : 'x'} /></button>`)}
-          <button class="cond add" onClick=${() => { primeKeyboard(); openSheet('cond-add', { bid: b.id }); }}><${Icon} n="plus" /> ${n ? 'Ещё' : 'Добавить состояние'}</button>
-        </div>`}
+        </button>` : html`<${CondChips} b=${b} />`}
+    </div>`;
+}
+// Метки состояний: в блоке и внутри шапки (там «+» маленький, без слова, когда метки уже есть)
+function CondChips({ b, head }) {
+  const rm = c => { buzz(); change(hh => { const bb = findBlock(hh, b.id); bb.items = bb.items.filter(x => x.id !== c.id); }, `Снято: ${condLabel(c)}`); };
+  const tap = c => (b.tap === 'open' ? openSheet('cond', { bid: b.id, cid: c.id }) : rm(c));
+  const add = () => { primeKeyboard(); openSheet('cond-add', { bid: b.id }); };
+  const n = b.items.length;
+  return html`
+    <div class=${'conds' + (head ? ' hh-conds' : '')}>
+      ${b.items.map(c => html`<button key=${c.id} class=${'cond' + (b.tap === 'open' ? ' open' : '')} onClick=${() => tap(c)}
+        aria-label=${(b.tap === 'open' ? 'Открыть: ' : 'Снять: ') + condLabel(c)}>${c.name}${c.n > 0 ? html`<b class="cond-n">${c.n}</b>` : null}${c.note ? html`<i class="cond-dot"></i>` : null}<${Icon} n=${b.tap === 'open' ? 'chevron-right' : 'x'} /></button>`)}
+      ${head ? html`<button class=${'cond add' + (n ? ' round' : '')} aria-label="Добавить состояние" onClick=${add}><${Icon} n="plus" />${n ? null : 'Состояние'}</button>`
+        : html`<button class="cond add" onClick=${add}><${Icon} n="plus" /> ${n ? 'Ещё' : 'Добавить состояние'}</button>`}
     </div>`;
 }
 const COND_SUGGEST = ['Отравлен', 'Концентрация', 'Ослеплён', 'Оглушён', 'Испуган', 'Схвачен', 'Опутан', 'Сбит с ног', 'Невидим', 'Очарован', 'Истощение', 'Без сознания', 'Благословлён', 'Ярость'];
