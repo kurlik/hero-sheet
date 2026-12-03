@@ -27,6 +27,8 @@ const check = (name, cond, extra = '') => { all++; if (cond) ok++; console.log(`
   const count = sel => p.locator(sel).count();
   const tap = async (sel) => { try { await p.locator(sel).first().click({ timeout: 6000 }); } catch (e) { if (process.env.SHOT) await p.screenshot({ path: process.env.SHOT }); throw new Error('не нажалось: ' + sel + ' — ' + String(e.message).split('\n').slice(0, 6).join(' / ')); } await wait(); };
   const done = async () => { await p.locator('.sheet-f .btn.primary').last().click(); await wait(320); };
+  const editOn = () => tap('[aria-label^="Правка листа"]');
+  const editOff = () => tap('.topbar .btn.primary:has-text("Готово")');
   const keypad = async digits => { for (const d of String(digits)) await p.locator(`.kp:text-is("${d}")`).click(); };
   const tab = async name => { await p.locator(`.tabbar .tab:has-text("${name}")`).click(); await wait(); };
   const undo = async () => { await p.locator('.toast-a').click(); await wait(); };
@@ -70,11 +72,17 @@ const check = (name, cond, extra = '') => { all++; if (cond) ok++; console.log(`
   check('плитка показывает сумму 13 и мелко «12 + 1»', (await txt('.tile .tile-v')) === '13' && (await txt('.tile .tile-s')) === '12 + 1', await txt('.tile'));
   const tw = await p.locator('.tile').first().evaluate(t => t.getBoundingClientRect().width / t.closest('.tiles').getBoundingClientRect().width);
   check('плитки по 3 в ряд на телефоне', tw > 0.28 && tw < 0.36, tw.toFixed(2));
+  check('без правки кнопки «Добавить блок» нет', await count('.add-block') === 0);
+  await editOn();
+  check('в правке «Добавить блок» есть', await count('.add-block') === 1);
   await tap('.add-block');
-  check('в «Добавить блок» видно, что попадёт в существующий', (await txt('.type-row:has-text("Характеристики") .type-h')) === 'В блок «Характеристики»');
+  check('в «Добавить блок» нет «В блок …»: всегда новый', await count('.type-h.into') === 0 && (await txt('.type-row:has-text("Характеристики") .type-h')) !== 'В блок «Характеристики»');
   await tap('.type-row:has-text("Характеристики")');
-  check('«Характеристики» второй раз: новая плитка в том же блоке', await count('.blk-stats') === 1 && (await txt('.sheet-h h2')) === 'Новая характеристика' && await count('.tile') === 2);
+  check('«Характеристики» второй раз: отдельный новый блок', await count('.blk-stats') === 2 && (await txt('.sheet-h h2')) === 'Новая характеристика' && await count('.tile') === 2);
   await p.keyboard.press('Escape'); await wait(350);
+  await p.locator('.blk-cell:has(.blk-stats)').nth(1).locator('.blk-tools .danger').click(); await wait();
+  check('второй блок удалён', await count('.blk-stats') === 1);
+  await editOff();
   await tap('.blk-stats .blk-act');
   await p.keyboard.press('Escape'); await wait(350);
   check('пустая новая плитка не остаётся', await count('.tile') === 1);
@@ -101,6 +109,7 @@ const check = (name, cond, extra = '') => { all++; if (cond) ok++; console.log(`
   check('плитка удалена из шторки', await count('.tile') === 1);
 
   // ---- шкалы ----
+  await editOn();
   await tap('.add-block');
   await tap('.type-row:has-text("Шкалы")');
   check('новая шкала: шторка настройки', await txt('.sheet-h h2') === 'Новая шкала');
@@ -108,6 +117,7 @@ const check = (name, cond, extra = '') => { all++; if (cond) ok++; console.log(`
   await tap('.kind:has-text("Здоровье")');
   await p.locator('.step-in').first().fill('20');
   await done();
+  await editOff();
   check('здоровье 20/20', (await txt('.trk-health .trk-num')).startsWith('20/20'), await txt('.trk-health .trk-num'));
   await tap('.trk-health .trk-main'); await keypad(7);
   check('касание числа: ввод урона, предпросмотр «20 → 13»', await txt('.kp-prev') === '20 → 13');
@@ -158,10 +168,12 @@ const check = (name, cond, extra = '') => { all++; if (cond) ok++; console.log(`
   check('«Восстановить всё» вернул здоровье', (await txt('.trk-health .trk-num')).startsWith('20/20'));
 
   // ---- состояния ----
+  await editOn();
   await tap('.add-block');
   await tap('.type-row:has-text("Состояния")');
   await p.locator('.sheet-b .inp').fill('Отравлен');
   await done();
+  await editOff();
   check('состояние добавлено', await txt('.cond:not(.add)') === 'Отравлен');
   await tap('.cond:not(.add)');
   check('касание снимает состояние', await count('.cond:not(.add)') === 0);
@@ -177,9 +189,12 @@ const check = (name, cond, extra = '') => { all++; if (cond) ok++; console.log(`
   await tap('.seg button:has-text("◆◆")');
   await done();
   check('навык в списке со значением 5', (await txt('.row-main')).includes('Скрытность') && (await txt('.row-v')) === '5', await txt('.row-main'));
+  check('без правки кнопки «Группа» нет', await count('.add-block') === 0);
+  await editOn();
   await tap('.add-block');
   await p.locator('.sheet-b .inp').fill('Магия');
   await done();
+  await editOff();
   check('группа «Магия» появилась', await count('.grp-h:has-text("Магия")') === 1);
   await tap('.grp:has(.grp-t:text-is("Магия")) .add-row');
   await p.locator('.sheet-b .inp').first().fill('Огненный шар');
@@ -228,6 +243,7 @@ const check = (name, cond, extra = '') => { all++; if (cond) ok++; console.log(`
   // ---- снаряжение ----
   await tab('Герой');
   check('блока «Под рукой» нет', await count('.blk-pinned') === 0);
+  await editOn();
   await tap('.add-block');
   await tap('.type-row:has-text("Снаряжение")');
   check('снаряжение: сразу название и слоты', (await txt('.sheet-h h2')) === 'Новое снаряжение');
@@ -238,6 +254,7 @@ const check = (name, cond, extra = '') => { all++; if (cond) ok++; console.log(`
   await p.keyboard.press('Enter'); await wait();
   check('слоты из подсказок и свой', await count('.sheet .list-card .row') === 3, (await count('.sheet .list-card .row')) + '');
   await done();
+  await editOff();
   const gv = slot => txt(`.blk-gear .gear-row:has-text("${slot}") .gear-v`);
   check('блок «Броня» с тремя слотами', (await txt('.blk-gear .blk-tb')) === 'Броня' && await count('.blk-gear .gear-row') === 3, await txt('.blk-gear .blk-tb'));
   await tap('.blk-gear .gear-row:has-text("Голова") .row-main');
@@ -331,10 +348,18 @@ const check = (name, cond, extra = '') => { all++; if (cond) ok++; console.log(`
 
   // ---- вид блока: от размера и вручную ----
   const trCell = p.locator('.blk-cell:has(.blk-tracks)').first();
+  const setW = async (cell, cols) => {   // ширина уголком: ровно cols из 12
+    const gw = (await p.locator('.blocks').boundingBox()).width, cb = await cell.boundingBox(), r = await cell.locator('.blk-rs').boundingBox();
+    const dx = cols / 12 * gw - cb.width, x = r.x + r.width / 2, y = r.y + r.height / 2;
+    await p.mouse.move(x, y); await p.mouse.down();
+    for (let i = 1; i <= 8; i++) await p.mouse.move(x + dx * i / 8, y + 1);
+    await p.mouse.up(); await wait(300);
+  };
   const cfg = async (cell, ...btns) => { await cell.locator('[aria-label="Настроить блок"]').click(); await wait(); for (const b of btns) await tap(`.sheet .seg button:text-is("${b}")`); await done(); };
-  await cfg(trCell, '⅓');
+  await setW(trCell, 4);
   check('шкалы в узком блоке сами стали кольцами', await count('.blk-tracks .ring-box') >= 2 && await count('.blk-tracks .trk') === 0);
-  await cfg(trCell, 'Вся', 'Тонкие');
+  await setW(trCell, 12);
+  await cfg(trCell, 'Тонкие');
   check('вид «Тонкие» закреплён, «−»/«+» на месте', await count('.blk-tracks .tracks.slim') === 1 && await count('.blk-tracks .trk-pm') === 2);
   await cfg(trCell, 'Числа');
   check('вид «Числа»', await count('.blk-tracks .minis.num .mini') >= 2);
@@ -358,7 +383,7 @@ const check = (name, cond, extra = '') => { all++; if (cond) ok++; console.log(`
 
   // ---- сбросить раскладку ----
   const colsNow = () => p.locator('.blk-cell').evaluateAll(cs => cs.map(c => getComputedStyle(c).gridColumnStart).join(','));
-  await cfg(trCell, '½');
+  await setW(trCell, 6);
   const layout0 = await colsNow();
   await tap('.reset-layout');
   check('«Сбросить раскладку»: все блоки во всю ширину', (await p.locator('.blk-cell').evaluateAll(cs => cs.every(c => getComputedStyle(c).gridColumnStart === 'span 12'))));
@@ -550,6 +575,50 @@ const check = (name, cond, extra = '') => { all++; if (cond) ok++; console.log(`
   check('↶ сверху отменяет последнее (галочку)', (await txt('.toast-t')).startsWith('Отменено'), await txt('.toast-t'));
   const ow = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth);
   check('верхняя строка не вылезает за край', ow <= 0, ow + ' px');
+
+  // ---- 1.1.1: шапка, своя высота, степпер, свайп ----
+  const pull = async (cell, dy) => {
+    const r = await cell.locator('.blk-rs').boundingBox();
+    const x = r.x + r.width / 2, y = r.y + r.height / 2;
+    await p.mouse.move(x, y); await p.mouse.down();
+    for (let i = 1; i <= 8; i++) await p.mouse.move(x, y + dy * i / 8);
+    await p.mouse.up(); await wait(350);
+  };
+  const noScroll = loc => loc.evaluate(e => !/auto|scroll|hidden/.test(getComputedStyle(e).overflowY) || e.scrollHeight <= e.clientHeight + 1);
+  await editOn();
+  const headCell = p.locator('.blk-cell:has(.blk-head)');
+  await pull(headCell, 120);
+  check('шапка: уголок вниз не даёт своей высоты, внутри не листается', !(await headCell.evaluate(c => c.classList.contains('fixed'))) && await noScroll(headCell.locator('.blk-b')));
+  const hb = await headCell.evaluate(c => { const s = c.querySelector('.blk').getBoundingClientRect(), r = c.getBoundingClientRect(); return r.bottom - s.bottom; });
+  check('шапка целиком в своей ячейке', hb >= 0, hb.toFixed(1));
+  const stCell = p.locator('.blk-cell:has(.blk-stats)').first();
+  await pull(stCell, -260);
+  const fit = await stCell.evaluate(c => { const s = c.querySelector('.blk'), r = c.getBoundingClientRect(); return { fixed: c.classList.contains('fixed'), gap: r.bottom - s.getBoundingClientRect().bottom }; });
+  check('своя высота меньше содержимого: блок не режется', fit.fixed && fit.gap >= 0, JSON.stringify(fit));
+  check('своя высота: внутри не листается', await noScroll(stCell.locator('.blk-b')));
+  await stCell.locator('[aria-label="Настроить блок"]').click(); await wait();
+  await tap('.sheet .seg button:has-text("По содержимому")');
+  await done();
+  await editOff();
+  await tap('.blk-stats .tile');
+  await p.locator('.sheet-b .inp').first().focus();
+  await p.locator('.stepper.big .step-b[aria-label="Больше"]').click(); await wait();
+  check('«+» в шторке убирает курсор из поля названия', await p.evaluate(() => !document.activeElement || !document.activeElement.matches('.sheet-b .inp-row .inp')));
+  await p.locator('.stepper.big .step-b[aria-label="Меньше"]').click(); await wait();
+  await done();
+  if (BROWSER === 'chromium') {
+    await tab('Заклинания');
+    const cdp = await ctx.newCDPSession(p);
+    const y = 700;   // пустое место под коротким списком
+    const at = await p.evaluate(y => document.elementFromPoint(300, y).tagName, y);
+    const xs = [320, 280, 230, 180, 130, 90, 60];
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: xs[0], y }] });
+    for (const x of xs.slice(1)) { await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y }] }); await wait(16); }
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await wait(500);
+    check('свайп с пустого места короткой вкладки листает', (await txt('.tabbar .tab.on')) !== 'Заклинания', at + ' → ' + await txt('.tabbar .tab.on'));
+    await tab('Герой');
+  }
 
   // ---- без интернета ----
   if (BROWSER === 'chromium') {

@@ -106,7 +106,7 @@ function GroupedList({ kind, Row }) {
           </section>`;
       })}
     </div>
-    ${!q ? html`<button class="add-block" onClick=${() => addGroup(kind)}><${Icon} n="folder-plus" /> Группа</button>` : null}`;
+    ${!q && edit ? html`<button class="add-block" onClick=${() => addGroup(kind)}><${Icon} n="folder-plus" /> Группа</button>` : null}`;
 }
 
 function rowDel(kind, g, it, label) {

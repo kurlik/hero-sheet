@@ -40,7 +40,7 @@ document.documentElement.classList.add('ready');
 const vv = window.visualViewport;
 const root = document.documentElement;
 const typing = () => { const a = document.activeElement; return !!a && (a.tagName === 'INPUT' || a.tagName === 'TEXTAREA') && !a.classList.contains('kb-primer') && a.type !== 'range'; };
-let tall = 0, tallW = 0;
+let tall = 0, tallW = 0, pullUntil = 0;   // поле подтягиваем в вид только сразу после открытия клавиатуры или смены поля
 function keepInView() {
   const a = document.activeElement;
   if (!typing() || !a.closest('.sheet')) return;
@@ -52,8 +52,8 @@ function keepInView() {
   else if (r.top < b.top + pad) box.scrollTop -= b.top + pad - r.top;
 }
 if (vv) {
-  let t = 0;
-  const kb = () => {
+  let t = 0, wasOpen = false;
+  const kb = focus => {
     if (window.innerWidth !== tallW) { tallW = window.innerWidth; tall = 0; }
     tall = Math.max(tall, window.innerHeight);
     const gap = Math.max(0, window.innerHeight - vv.height - vv.offsetTop);
@@ -62,13 +62,15 @@ if (vv) {
     root.style.setProperty('--vvh', vv.height + 'px');
     root.style.setProperty('--vvt', vv.offsetTop + 'px');
     root.classList.toggle('kb-open', open);
+    if (open && (!wasOpen || focus === true)) pullUntil = Date.now() + 900;   // клавиатура выезжает с анимацией — несколько событий подряд
+    wasOpen = open;
     clearTimeout(t);
-    if (open) t = setTimeout(keepInView, 60);
+    if (open && Date.now() < pullUntil) t = setTimeout(keepInView, 60);
   };
-  vv.addEventListener('resize', kb);
-  vv.addEventListener('scroll', kb);
-  document.addEventListener('focusin', () => setTimeout(kb, 30));
-  document.addEventListener('focusout', () => setTimeout(kb, 30));
+  vv.addEventListener('resize', () => kb());
+  vv.addEventListener('scroll', () => kb());
+  document.addEventListener('focusin', () => setTimeout(() => kb(true), 30));
+  document.addEventListener('focusout', () => setTimeout(() => kb(), 30));
   kb();
 }
 

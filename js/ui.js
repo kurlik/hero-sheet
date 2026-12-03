@@ -192,6 +192,9 @@ export function HoldBtn({ onStep, icon, label, cls = 'step-b', disabled = false 
   const start = e => {
     if (e.button > 0) return;
     e.preventDefault();
+    // курсор в другом поле (например, в названии) убираем: иначе подстройка под клавиатуру тянет шторку обратно к нему
+    const a = document.activeElement, own = e.currentTarget.parentElement;
+    if (a && (a.tagName === 'INPUT' || a.tagName === 'TEXTAREA') && !(own && own.contains(a))) a.blur();
     stop();
     fn.current(); buzz();
     let n = 0;

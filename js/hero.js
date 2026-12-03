@@ -55,8 +55,9 @@ export function HeroPane() {
           text="Собери его под своего героя: добавь блоки, а в них — свои характеристики, шкалы и заметки. Всё можно переименовать, переставить и удалить." >
           <button class="btn primary" onClick=${() => openSheet('block-add')}><${Icon} n="plus" /> Добавить блок</button>
         <//>` : html`
+        ${edit ? html`
         <button class="add-block" onClick=${() => openSheet('block-add')}><${Icon} n="plus" /> Добавить блок</button>
-        ${edit ? html`<button class="reset-layout" onClick=${resetLayout}><${Icon} n="rotate-ccw" /> Сбросить раскладку</button>` : null}`}
+        <button class="reset-layout" onClick=${resetLayout}><${Icon} n="rotate-ccw" /> Сбросить раскладку</button>` : null}`}
     </div>`;
 }
 
@@ -84,8 +85,8 @@ function HeadBody({ b }) {
 }
 
 const ROW_REM = 0.5, PAD_REM = 1.25;   // ряд сетки и отступ под блоком (входит в его высоту)
-const WIDTH_NAME = { 12: 'Вся ширина', 9: '¾ ширины', 8: '⅔ ширины', 6: '½ ширины', 4: '⅓ ширины' };
-const sizeText = b => `${WIDTH_NAME[b.w] || b.w + '/12 ширины'} · ${b.h > 0 ? 'своя высота' : 'высота по содержимому'}`;
+// подсказка у пальца без дробей (решение Андрея 03.12): ширину и так видно
+const sizeText = b => (b.w >= GRID.cols ? 'Во всю ширину · ' : '') + (b.h > 0 ? 'своя высота' : 'высота по содержимому');
 
 // Уголок в режиме правки: тянешь вбок — ширина по 12 колонкам, вниз-вверх — своя высота по рядам 0,5rem
 function resizeStart(e, bid, setRs) {
@@ -101,6 +102,7 @@ function resizeStart(e, bid, setRs) {
   const row = remPx() * ROW_REM;
   const b0 = findBlock(hero(), bid);
   const h0 = b0.h;
+  const head = b0.type === 'head';   // шапка всегда по содержимому: тянется только вбок
   const x0 = e.clientX, y0 = e.clientY, s0 = window.scrollY;
   const snap = snapshot();
   let lx = x0, ly = y0, live = true, raf = 0;
@@ -108,9 +110,9 @@ function resizeStart(e, bid, setRs) {
   setRs(sizeText(b0));
   const update = () => {
     const dx = lx - x0, dy = ly - y0 + (window.scrollY - s0);
-    const w = clampW((r.width + dx) / colW);
+    const w = Math.max(head ? 4 : 0, clampW((r.width + dx) / colW));   // шапка не уже ⅓
     // высота становится своей, только если явно потянули вниз или вверх
-    const h = h0 > 0 || Math.abs(dy) > row * 3 ? clampH((r.height + dy) / row) : 0;
+    const h = head ? 0 : h0 > 0 || Math.abs(dy) > row * 3 ? clampH(Math.max(GRID.minH, (r.height + dy) / row)) : 0;   // вверх до упора — самая низкая, а не «по содержимому»
     const bb = findBlock(hero(), bid);
     if (!bb) return;
     if (bb.w !== w || bb.h !== h) { change(hh => { const x = findBlock(hh, bid); x.w = w; x.h = h; }); buzz(4); }
@@ -146,21 +148,23 @@ function resizeStart(e, bid, setRs) {
 function Block({ b, edit }) {
   const T = BLOCK_TYPES[b.type];
   const secRef = useRef(null);
-  const bodyRef = useRef(null);
   const [autoRows, setAutoRows] = useState(0);
   const [rs, setRs] = useState(null);
   const isHead = b.type === 'head';
   const bare = isHead || b.bare;
   const folded = b.fold && !bare;
-  const fixed = b.h > 0 && !folded;
-  // Высота по содержимому: меряем блок и занимаем столько рядов сетки, сколько нужно
+  const fixed = b.h > 0 && !folded && !isHead;   // своя высота — «не ниже»: что не влезло, блок растёт, внутри не листается
+  // Высота по содержимому: меряем блок и занимаем столько рядов сетки, сколько нужно (у своей высоты — не меньше её)
   useLayoutEffect(() => {
     const el = secRef.current;
-    if (!el || fixed) return;
+    if (!el) return;
     const measure = () => {
       const rem = remPx();
       const pad = parseFloat(getComputedStyle(el.parentElement).paddingBottom) || rem * PAD_REM;   // «Компактно» — отступ меньше
-      const n = Math.max(1, Math.ceil((el.offsetHeight + pad) / (rem * ROW_REM) - 0.01));
+      // у своей высоты блок растянут (min-height: 100%) — меряем его без растяжки
+      let ht;
+      if (fixed) { const was = el.style.minHeight; el.style.minHeight = '0px'; ht = el.offsetHeight; el.style.minHeight = was; } else ht = el.offsetHeight;
+      const n = Math.max(1, Math.ceil((ht + pad) / (rem * ROW_REM) - 0.01));
       setAutoRows(a => (a === n ? a : n));
     };
     measure();
@@ -170,21 +174,6 @@ function Block({ b, edit }) {
     ro.observe(el);
     return () => { cancelAnimationFrame(raf); ro.disconnect(); };
   }, [fixed, folded, settings().compact]);
-  // Своя высота: что не влезло, листается внутри; снизу тень, пока есть что листать
-  useLayoutEffect(() => {
-    const el = bodyRef.current;
-    if (!el || !fixed) return;
-    const upd = () => {
-      el.classList.toggle('ovf', el.scrollHeight > el.clientHeight + 2);
-      el.classList.toggle('end', el.scrollTop + el.clientHeight >= el.scrollHeight - 2);
-    };
-    upd();
-    el.addEventListener('scroll', upd, { passive: true });
-    let raf = 0;
-    const ro = window.ResizeObserver ? new ResizeObserver(() => { cancelAnimationFrame(raf); raf = requestAnimationFrame(upd); }) : null;
-    if (ro) { ro.observe(el); if (el.firstElementChild) ro.observe(el.firstElementChild); }
-    return () => { cancelAnimationFrame(raf); el.removeEventListener('scroll', upd); if (ro) ro.disconnect(); };
-  });
   const title = b.title || T.title;
   const onDropBlock = (from, to) => change(hh => moveIn(hh.blocks, from, to), 'Блок перемещён');
   const del = () => change(hh => { hh.blocks = hh.blocks.filter(x => x.id !== b.id); }, isHead ? 'Шапка убрана. Вернуть: «Добавить блок» → «Шапка»' : `Блок «${title}» удалён`);
@@ -196,7 +185,7 @@ function Block({ b, edit }) {
   if (b.type === 'gear') action = html`<button class="blk-act" aria-label="Добавить слот" onClick=${() => addSlot(b.id)}><${Icon} n="plus" /></button>`;
   if (b.type === 'note') action = html`<button class="blk-act" aria-label="Изменить заметку" onClick=${() => { primeKeyboard(); openSheet('note-block', { bid: b.id }); }}><${Icon} n="pencil" /></button>`;
   const n = b.items ? b.items.length : 0;
-  const rows = fixed ? b.h : autoRows || 12;
+  const rows = fixed ? Math.max(b.h, autoRows || 0) : autoRows || 12;
   return html`
     <div class=${'blk-cell' + (fixed ? ' fixed' : '') + (rs ? ' resizing' : '') + (folded ? ' folded' : '')} data-dg data-bid=${b.id}
       style=${`grid-column:span ${Math.min(b.w || GRID.cols, GRID.cols)};grid-row:span ${rows}`}>
@@ -212,7 +201,7 @@ function Block({ b, edit }) {
           ${folded ? html`<button class="blk-act" aria-label=${'Развернуть «' + title + '»'} onClick=${fold}><${Icon} n="chevron-down" /></button>` : action}
         </header>`}
         ${folded ? null : html`
-        <div class="blk-b" ref=${bodyRef}>
+        <div class="blk-b">
           ${isHead ? html`<${HeadBody} b=${b} />` : null}
           ${b.type === 'stats' ? html`<${StatsBody} b=${b} edit=${edit} />` : null}
           ${b.type === 'tracks' ? html`<${TracksBody} b=${b} edit=${edit} />` : null}
@@ -234,7 +223,6 @@ function Block({ b, edit }) {
 }
 
 // ---------- настройка блока (режим правки → шестерёнка) ----------
-const WIDTHS = [['4', '⅓'], ['6', '½'], ['8', '⅔'], ['12', 'Вся']];
 function BlockCfg({ bid, focus, depth }) {
   const h = hero();
   const b = h && findBlock(h, bid);
@@ -263,15 +251,11 @@ function BlockCfg({ bid, focus, depth }) {
           <${Segmented} cls="seg-view" value=${b.view} options=${views} onChange=${v => set('view', v)} />
           <p class="field-note">${b.view === 'auto' ? 'Сам меняется от размера: в широком блоке подробно, в узком компактно.' : 'Закреплён и не меняется от размера блока.'}</p>
         </div>` : null}
-      <div class="field"><span class="field-l">Ширина</span>
-        <${Segmented} value=${String(b.w)} options=${WIDTHS} onChange=${v => set('w', +v)} />
-        ${WIDTHS.some(([v]) => +v === b.w) ? null : html`<p class="field-note">Сейчас ${b.w} из 12 долей.</p>`}
-      </div>
       ${isHead ? html`<${HeadSide} b=${b} />` : html`
         <div class="field"><span class="field-l">Высота</span>
           <${Segmented} value=${b.h > 0 ? 'fixed' : 'auto'} options=${[['auto', 'По содержимому'], ['fixed', 'Своя']]}
             onChange=${v => set('h', v === 'auto' ? 0 : clampH(b.h || rowsNow()))} />
-          <p class="field-note">Ширину и высоту удобно тянуть за уголок блока. Своя высота: что не влезло, листается внутри.</p>
+          <p class="field-note">Ширину и высоту удобно тянуть за уголок блока. Своя высота — блок не ниже заданного, всё содержимое всегда видно.</p>
         </div>
         <${Toggle} on=${!b.bare} label="Показывать заголовок" hint="Без заголовка блок выглядит как чистый виджет" onChange=${v => set('bare', !v)} />
         ${b.bare ? null : html`<${Toggle} on=${!!b.fold} label="Свёрнут" hint="Видно только заголовок. Свернуть и развернуть можно касанием заголовка" onChange=${v => set('fold', v)} />`}
@@ -406,7 +390,7 @@ export function StatsBody({ b, edit }) {
           return html`
           <div class="srow-cell" data-dg key=${s.id}>
             <button class="srow" onClick=${() => openSheet('stat', { bid: b.id, sid: s.id })}>
-              <span class="srow-n">${(w < remPx() * 8 && s.short) || s.name || 'Без названия'}</span>
+              <span class="srow-n">${(w < remPx() * 8 && s.short) || (w < remPx() * 5.5 && s.name.length > 3 ? s.name.slice(0, 3) : s.name) || 'Без названия'}</span>
               <span class="srow-v">${sv.big}${sv.small ? html`<small class="srow-p">${sv.sum ? sv.small : ' ' + sv.small}</small>` : null}</span>
             </button>
             ${edit ? html`<div class="tile-edit row-edit"><${Grip} onDrop=${onDrop} /><button class="icon-btn danger sm" aria-label="Удалить" onClick=${() => rm(s)}><${Icon} n="x" /></button></div>` : null}
@@ -867,26 +851,18 @@ function NoteBlockSheet({ bid, depth }) {
 registerSheet('note-block', NoteBlockSheet);
 
 // ---------- добавить блок ----------
-// Новое попадает в уже существующий блок того же вида (кроме заметок и снаряжения: каждый — свой блок)
-const intoExisting = (h, type) => (type === 'note' || type === 'gear' || type === 'head' ? null : h.blocks.find(b => b.type === type) || null);
+// Всегда новый отдельный блок. Добавить в уже существующий — его «+» в заголовке.
 function BlockAdd({ depth }) {
   const h = hero();
   const add = type => {
-    const ex = intoExisting(hero(), type);
-    let bid = ex && ex.id;
-    if (!ex) {
-      const b = newBlock(type);
-      bid = b.id;
-      if (type === 'gear') b.title = '';
-      change(hh => { if (type === 'head') hh.blocks.unshift(b); else hh.blocks.push(b); });
-    }
+    const b = newBlock(type);
+    const bid = b.id;
+    if (type === 'gear') b.title = '';
+    change(hh => { if (type === 'head') hh.blocks.unshift(b); else hh.blocks.push(b); });
     scrollToBlock(bid);
     // сразу первая запись — на один шаг меньше
     if (type === 'stats') addStat(bid);
-    else if (type === 'tracks') {
-      if (ex) addTrack(bid);
-      else { const t = newTrack('health'); t.name = ''; change(hh => findBlock(hh, bid).items.push(t)); primeKeyboard(); openSheet('track-edit', { bid, tid: t.id, isNew: true }); }
-    }
+    else if (type === 'tracks') { const t = newTrack('health'); t.name = ''; change(hh => findBlock(hh, bid).items.push(t)); primeKeyboard(); openSheet('track-edit', { bid, tid: t.id, isNew: true }); }
     else if (type === 'conds') { primeKeyboard(); openSheet('cond-add', { bid }); }
     else if (type === 'note') { primeKeyboard(); openSheet('note-block', { bid }); }
     else if (type === 'gear') { primeKeyboard(); openSheet('gear-setup', { bid, isNew: true }); }
@@ -896,18 +872,14 @@ function BlockAdd({ depth }) {
   return html`
     <${Frame} title="Добавить блок" depth=${depth}>
       <div class="type-list">
-        ${Object.entries(BLOCK_TYPES).filter(([k]) => !(k === 'head' && hasHead)).map(([k, T]) => {
-          const ex = h && intoExisting(h, k);
-          return html`
+        ${Object.entries(BLOCK_TYPES).filter(([k]) => !(k === 'head' && hasHead)).map(([k, T]) => html`
           <button key=${k} class="type-row" onClick=${() => { buzz(); add(k); }}>
             <span class="type-ic"><${Icon} n=${T.icon} /></span>
-            <span class="type-tx"><span class="type-t">${T.title}</span>
-              <span class=${'type-h' + (ex ? ' into' : '')}>${ex ? `В блок «${ex.title || T.title}»` : T.hint}</span></span>
+            <span class="type-tx"><span class="type-t">${T.title}</span><span class="type-h">${T.hint}</span></span>
             <${Icon} n="plus" cls="type-go" />
-          </button>`;
-        })}
+          </button>`)}
       </div>
-      <p class="hint">Если такой блок уже есть, новое попадёт в него (заметки и снаряжение — каждый раз новый блок). Место и размер блоков меняются в режиме правки (карандаш сверху): тяни за ручку, чтобы переставить, и за уголок, чтобы растянуть.</p>
+      <p class="hint">Каждый раз появляется новый отдельный блок. Добавить в уже готовый блок — «+» в его заголовке. Место и размер меняются здесь же, в правке: тяни за ручку, чтобы переставить, и за уголок, чтобы растянуть.</p>
     <//>`;
 }
 registerSheet('block-add', BlockAdd);
