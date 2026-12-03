@@ -722,6 +722,98 @@ const check = (name, cond, extra = '') => { all++; if (cond) ok++; console.log(`
     await c2.close();
   }
 
+  // ---- 1.3.0: палитра — цвет у блока, плитки, метки, группы, вкладки; текст читается в обеих темах ----
+  {
+    const c3 = await b.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: BROWSER !== 'firefox', serviceWorkers: 'block' });
+    await c3.addInitScript(h => {
+      if (localStorage.getItem('lh:index')) return;
+      localStorage.setItem('lh:hero:' + h.id, JSON.stringify(h));
+      localStorage.setItem('lh:index', JSON.stringify({ v: 1, order: [h.id], active: h.id, settings: { theme: 'dark', scale: 1 }, backup: 0 }));
+    }, require('./fixture.cjs'));
+    const q = await c3.newPage();
+    q.on('pageerror', e => errs.push(e.message));
+    const qt = async sel => { await q.locator(sel).first().click({ timeout: 6000 }); await q.waitForTimeout(280); };
+    const qn = sel => q.locator(sel).count();
+    const qdone = async () => { await q.locator('.sheet-f .btn.primary').last().click(); await q.waitForTimeout(320); };
+    await q.goto(BASE); await q.waitForSelector('.blk-cell'); await q.waitForTimeout(500);
+    const gold0 = await q.locator('.blk-stats .blk-t').first().evaluate(e => getComputedStyle(e).color);
+    // цвет блока: в правке шестерёнка → «Цвет блока»
+    await qt('[aria-label^="Правка листа"]');
+    await q.locator('.blk-cell:has(.blk-stats) [aria-label="Настроить блок"]').first().click(); await q.waitForTimeout(300);
+    check('в настройке блока есть выбор цвета: «без цвета» и 12 цветов', await qn('.sheet .color-pick .sw') === 13, String(await qn('.sheet .color-pick .sw')));
+    await qt('.sheet .color-pick .sw[aria-label="Синий"]');
+    await qdone();
+    await qt('.edit-done');
+    const blue = await q.locator('.blk-stats .blk-t').first().evaluate(e => getComputedStyle(e).color);
+    check('цвет блока: заголовок и плитки подкрашены', await qn('.blk-stats.tn.tn-blue') === 1 && blue !== gold0
+      && await q.locator('.blk-stats .tile').first().evaluate(t => getComputedStyle(t).backgroundColor !== getComputedStyle(document.querySelector('.blk-tracks .trk') || document.body).backgroundColor), blue + ' / ' + gold0);
+    // своя плитка поверх цвета блока, «как у блока» снимает
+    await qt('.blk-stats .tile >> nth=0');
+    check('у плитки «Как у блока» выбрано по умолчанию', await qn('.sheet .color-pick .sw.none.on') === 1);
+    await qt('.sheet .color-pick .sw[aria-label="Красный"]');
+    await qdone();
+    check('своя плитка красная внутри синего блока', await qn('.blk-stats .tile.tn-red') === 1 && await qn('.blk-stats .tile.tn') === 1);
+    // метка: в правке касание открывает её, цвет метки
+    await qt('[aria-label^="Правка листа"]');
+    await qt('.blk-conds .cond:not(.add) >> nth=0');
+    check('в правке касание метки открывает её, а не снимает', (await q.locator('.sheet-h h2').first().textContent()).includes('Концентрация') && await qn('.blk-conds .cond:not(.add)') === 2);
+    await qt('.sheet .color-pick .sw[aria-label="Зелёный"]');
+    await qdone();
+    await qt('.edit-done');
+    check('метка своего цвета', await qn('.blk-conds .cond.tn-green') === 1);
+    // текст читается: каждый цвет, обе темы — подпись «чернилами», число обычным цветом на подкрашенной плитке, заголовок на фоне
+    const LUM = () => {
+      const rgb = s => { const m = s.match(/color\(srgb ([\d.]+) ([\d.]+) ([\d.]+)(?: \/ ([\d.]+))?\)/); if (m) return [+m[1] * 255, +m[2] * 255, +m[3] * 255, m[4] == null ? 1 : +m[4]];
+        const n = s.match(/[\d.]+/g).map(Number); return [n[0], n[1], n[2], n.length > 3 ? n[3] : 1]; };
+      const L = c => { const f = v => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2]); };
+      const cr = (a, b) => { const x = L(a), y = L(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+      const COLS = ['red', 'orange', 'gold', 'olive', 'green', 'teal', 'sky', 'blue', 'violet', 'pink', 'brown', 'steel'];
+      const sec = document.querySelector('.blk-stats'), tile = sec.querySelector('.tile:not(.tn)'), root = document.documentElement, was = [root.dataset.theme, sec.className];
+      const out = [], still = document.createElement('style');
+      still.textContent = '*, *::before { transition: none !important; }';   // фон плитки меняется плавно — мерим без перехода
+      document.head.appendChild(still);
+      for (const th of ['dark', 'light']) {
+        root.dataset.theme = th;
+        const bg = rgb(getComputedStyle(document.body).backgroundColor);
+        for (const c of COLS) {
+          sec.className = 'blk blk-stats tn tn-' + c;
+          const card = rgb(getComputedStyle(tile).backgroundColor);
+          if (card[3] < 1) { out.push(`${th} ${c}: фон плитки прозрачный`); continue; }
+          const lab = cr(rgb(getComputedStyle(tile.querySelector('.tile-l')).color), card), val = cr(rgb(getComputedStyle(tile.querySelector('.tile-v')).color), card);
+          const tit = cr(rgb(getComputedStyle(sec.querySelector('.blk-t')).color), bg);
+          if (lab < 4.5 || val < 7 || tit < 4.5) out.push(`${th} ${c}: подпись ${lab.toFixed(1)}, число ${val.toFixed(1)}, заголовок ${tit.toFixed(1)}`);
+        }
+      }
+      root.dataset.theme = was[0]; sec.className = was[1]; still.remove();
+      return out;
+    };
+    const lum = await q.evaluate(LUM);
+    check('все 12 цветов в обеих темах: текст читается (подпись ≥ 4,5, число ≥ 7)', lum.length === 0, lum.slice(0, 4).join('; '));
+    // группа навыков: в правке шестерёнка группы → цвет
+    await q.locator('.tabbar .tab:has-text("Навыки")').click(); await q.waitForTimeout(300);
+    await qt('[aria-label^="Правка листа"]');
+    await qt('[aria-label="Настроить группу: цвет"]');
+    await qt('.sheet .color-pick .sw[aria-label="Фиолетовый"]');
+    await qdone();
+    await qt('.edit-done');
+    check('цвет группы навыков', await qn('.grp.tn-violet') === 1);
+    // вкладка: ☰ → «Вкладки» → значок → цвет
+    await qt('[aria-label="Меню"]');
+    await qt('.menu-row:has-text("Вкладки")');
+    await qt('.tab-row:has(.inp[placeholder="Сумка"]) .tab-ic');
+    await qt('.tab-color .sw[aria-label="Бронзовый"]');
+    await qdone();
+    check('цвет вкладки «Сумка» внизу', await qn('.tabbar .tab.tn-brown') === 1);
+    // данные: цвет сохраняется, чужое значение из файла отбрасывается
+    const norm = await q.evaluate(async () => {
+      const m = await import('./js/model.js');
+      const h = m.normalizeHero({ v: 2, blocks: [{ type: 'stats', color: 'pink', items: [{ name: 'А', color: 'purple' }] }], notes: [{ text: 'x', color: 'sky' }], tabs: { colors: { bag: 'brown', foo: 'red', notes: '#fff' } } });
+      return [h.blocks[0].color, h.blocks[0].items[0].color, h.notes[0].color, JSON.stringify(h.tabs.colors)].join(' ');
+    });
+    check('файл героя: цвета сохраняются, неизвестные отбрасываются', norm === 'pink  sky {"bag":"brown"}', norm);
+    await c3.close();
+  }
+
   // ---- без интернета ----
   if (BROWSER === 'chromium') {
     await p.evaluate(() => navigator.serviceWorker.ready);

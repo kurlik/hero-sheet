@@ -15,7 +15,7 @@ export function newHero(name = '') {
     bag: { money: [], groups: [] },
     notes: [],               // [{ id, title, text, t, pin }]
     lists: [],               // свои вкладки-списки: [{ id, name, icon, groups }] — как «Навыки»
-    tabs: { order: [], hidden: [], names: {} },   // порядок, скрытые и свои названия вкладок
+    tabs: { order: [], hidden: [], names: {}, colors: {} },   // порядок, скрытые, свои названия и цвета вкладок
     seen: { conds: [] },     // что игрок уже вписывал (подсказки)
     log: [],                 // журнал: [{ t, k, x, a, b }] — что, было, стало
   };
@@ -66,7 +66,13 @@ export const TRACK_KINDS = {
   pips: { label: 'Кружки', hint: 'Ячейки, заряды, кости' },
   counter: { label: 'Счётчик', hint: 'Число без предела' },
 };
-export const COLORS = ['red', 'gold', 'teal', 'blue', 'violet', 'green', 'orange', 'steel'];
+// Палитра (1.3.0): 12 цветов по кругу, у каждого пара для тёмной и светлой темы и «чернила» для текста (css/app.css) —
+// свободной пипетки нет (решение Андрея 03.12): любой цвет читается в обеих темах.
+export const COLORS = ['red', 'orange', 'gold', 'olive', 'green', 'teal', 'sky', 'blue', 'violet', 'pink', 'brown', 'steel'];
+export const COLOR_NAMES = { red: 'Красный', orange: 'Оранжевый', gold: 'Золотой', olive: 'Оливковый', green: 'Зелёный', teal: 'Бирюзовый',
+  sky: 'Голубой', blue: 'Синий', violet: 'Фиолетовый', pink: 'Розовый', brown: 'Бронзовый', steel: 'Стальной' };
+export const col = x => (COLORS.includes(x) ? x : '');   // цвет блока или записи: '' — без своего цвета
+export const tn = c => (COLORS.includes(c) ? ' tn tn-' + c : '');   // класс подкраски для блока или записи
 
 // pm — кнопки «−» и «+» по краям полосы; top — в верхней строке (null — сам решает: первое здоровье); neg — счётчик уходит в минус
 export function newTrack(kind = 'bar') {
@@ -122,15 +128,15 @@ export function normalizeHero(h) {
   const p = h.portrait;
   if (p && typeof p.g === 'string' && /^[a-z]+(-[mf]-[a-z]+)?$/.test(p.g)) out.portrait = { g: p.g };
   else if (p && typeof p.p === 'string' && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(p.p)) out.portrait = { p: p.p };
-  out.accent = COLORS.includes(h.accent) ? h.accent : '';
+  out.accent = col(h.accent) === 'gold' ? '' : col(h.accent);   // золото — цвет листа по умолчанию
   out.info = arr(h.info).map(f => ({ id: id(f.id), k: str(f.k, 60), v: str(f.v, 200) }));
   let head = false;
   out.blocks = arr(h.blocks).filter(b => b && BLOCK_TYPES[b.type]).filter(b => (b.type === 'head' ? !head && (head = true) : true)).map(b => {
     const o = { id: id(b.id), type: b.type, title: str(b.title, 60), w: clampW(num(b.w, GRID.cols)), h: b.type === 'head' ? 0 : clampH(num(b.h, 0)),
-      view: (BLOCK_VIEWS[b.type] || []).some(([v]) => v === b.view) ? b.view : 'auto', bare: b.type === 'head' || !!b.bare, fold: !!b.fold };
+      view: (BLOCK_VIEWS[b.type] || []).some(([v]) => v === b.view) ? b.view : 'auto', bare: b.type === 'head' || !!b.bare, fold: !!b.fold, color: col(b.color) };
     if (b.type === 'note') o.text = str(b.text, 20000);
     if (b.type === 'head') o.inner = typeof b.inner === 'string' ? b.inner : '';
-    if (b.type === 'stats') o.items = arr(b.items).map(s => ({ id: id(s.id), name: str(s.name, 40), short: str(s.short, 12), value: str(s.value, 20), sub: str(s.sub, 20), plus: s.plus !== false, note: str(s.note, 4000) }));
+    if (b.type === 'stats') o.items = arr(b.items).map(s => ({ id: id(s.id), name: str(s.name, 40), short: str(s.short, 12), value: str(s.value, 20), sub: str(s.sub, 20), plus: s.plus !== false, note: str(s.note, 4000), color: col(s.color) }));
     if (b.type === 'tracks') o.items = arr(b.items).map(t => {
       const kind = TRACK_KINDS[t.kind] ? t.kind : 'bar', neg = kind === 'counter' && !!t.neg;
       return {
@@ -139,8 +145,8 @@ export function normalizeHero(h) {
         color: COLORS.includes(t.color) ? t.color : 'blue', pm: t.pm !== false, top: t.top === true ? true : t.top === false ? false : null, neg,
       };
     });
-    if (b.type === 'conds') { o.items = arr(b.items).map(c => ({ id: id(c.id), name: str(c.name, 40), n: Math.max(0, Math.min(99, num(c.n))), note: str(c.note, 2000) })); o.tap = b.tap === 'open' ? 'open' : ''; }
-    if (b.type === 'gear') o.items = arr(b.items).map(x => ({ id: id(x.id), name: str(x.name, 40), value: str(x.value, 120), sub: str(x.sub, 24), note: str(x.note, 4000), ref: typeof x.ref === 'string' && /^[\w-]{1,40}$/.test(x.ref) ? x.ref : '' }));
+    if (b.type === 'conds') { o.items = arr(b.items).map(c => ({ id: id(c.id), name: str(c.name, 40), n: Math.max(0, Math.min(99, num(c.n))), note: str(c.note, 2000), color: col(c.color) })); o.tap = b.tap === 'open' ? 'open' : ''; }
+    if (b.type === 'gear') o.items = arr(b.items).map(x => ({ id: id(x.id), name: str(x.name, 40), value: str(x.value, 120), sub: str(x.sub, 24), note: str(x.note, 4000), ref: typeof x.ref === 'string' && /^[\w-]{1,40}$/.test(x.ref) ? x.ref : '', color: col(x.color) }));
     return o;
   });
   // герой из 1.0: шапка была над блоками — ставим её первым блоком
@@ -148,24 +154,26 @@ export function normalizeHero(h) {
   // внутри шапки может жить только существующий блок «Состояния»
   const hd = out.blocks.find(b => b.type === 'head');
   if (hd && !out.blocks.some(b => b.id === hd.inner && b.type === 'conds')) hd.inner = '';
-  const group = (g, item) => ({ id: id(g.id), name: str(g.name, 60), open: g.open !== false, items: arr(g.items).map(item) });
-  const skill = s => ({ id: id(s.id), name: str(s.name, 80), value: str(s.value, 20), mark: Math.min(2, Math.max(0, num(s.mark))), note: str(s.note, 8000) });
+  const group = (g, item) => ({ id: id(g.id), name: str(g.name, 60), open: g.open !== false, color: col(g.color), items: arr(g.items).map(item) });
+  const skill = s => ({ id: id(s.id), name: str(s.name, 80), value: str(s.value, 20), mark: Math.min(2, Math.max(0, num(s.mark))), note: str(s.note, 8000), color: col(s.color) });
   out.skills = arr(h.skills).map(g => group(g, skill));
   const bag = h.bag || {};
-  out.bag.money = arr(bag.money).map(m => ({ id: id(m.id), name: str(m.name, 20), value: num(m.value) }));
+  out.bag.money = arr(bag.money).map(m => ({ id: id(m.id), name: str(m.name, 20), value: num(m.value), color: col(m.color) }));
   out.bag.groups = arr(bag.groups).map(g => group(g, it => ({
     id: id(it.id), name: str(it.name, 80), qty: Math.max(0, num(it.qty, 1)), note: str(it.note, 8000),
     params: arr(it.params).map(pp => ({ id: id(pp.id), k: str(pp.k, 40), v: str(pp.v, 200) })),
-    worn: !!it.worn,
+    worn: !!it.worn, color: col(it.color),
   })));
   out.lists = arr(h.lists).slice(0, 12).map(l => ({ id: id(l.id), name: str(l.name, 30), icon: typeof l.icon === 'string' && /^[a-z0-9-]{1,30}$/.test(l.icon) ? l.icon : 'scroll-text', groups: arr(l.groups).map(g => group(g, skill)) }));
   const tb = h.tabs || {};
   const names = {};
   Object.entries(tb.names && typeof tb.names === 'object' ? tb.names : {}).forEach(([k, v]) => { if (TAB_ID(k) && str(v, 30).trim()) names[k] = str(v, 30); });
-  out.tabs = { order: arr(tb.order).filter(TAB_ID).slice(0, 20), hidden: arr(tb.hidden).filter(TAB_ID).filter(k => k !== 'hero').slice(0, 20), names };
+  const colors = {};
+  Object.entries(tb.colors && typeof tb.colors === 'object' ? tb.colors : {}).forEach(([k, v]) => { if (TAB_ID(k) && col(v)) colors[k] = v; });
+  out.tabs = { order: arr(tb.order).filter(TAB_ID).slice(0, 20), hidden: arr(tb.hidden).filter(TAB_ID).filter(k => k !== 'hero').slice(0, 20), names, colors };
   out.seen = { conds: arr(h.seen && h.seen.conds).map(x => str(x, 40)).filter(Boolean).slice(0, 40) };
   out.log = arr(h.log).slice(-300).filter(e => e && typeof e === 'object').map(e => ({ t: num(e.t, 0), k: str(e.k, 60), x: str(e.x, 120), a: str(e.a, 60), b: str(e.b, 60) }));
-  out.notes = arr(h.notes).map(n => ({ id: id(n.id), title: str(n.title, 120), text: str(n.text, 50000), t: num(n.t, Date.now()), pin: !!n.pin }));
+  out.notes = arr(h.notes).map(n => ({ id: id(n.id), title: str(n.title, 120), text: str(n.text, 50000), t: num(n.t, Date.now()), pin: !!n.pin, color: col(n.color) }));
   return out;
 }
 
