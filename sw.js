@@ -1,5 +1,5 @@
 /* Лист героя: офлайн и обновления. Файл собирает tools/build.py — руками не править. */
-const VERSION = 'lh-1.0.0-70dfd5e309';
+const VERSION = 'lh-1.0.0-5a5441f457';
 const PORTRAITS = 'lh-portraits-1';
 const CORE = [
   './',
@@ -10,12 +10,15 @@ const CORE = [
   './icons/icon-192.png',
   './icons/apple-touch-icon.png',
   './js/app.js',
+  './js/extras.js',
+  './js/gear.js',
   './js/hero.js',
   './js/icons.js',
   './js/lists.js',
   './js/main.js',
   './js/menu.js',
   './js/model.js',
+  './js/names.js',
   './js/store.js',
   './js/ui.js',
   './js/vendor/preact-htm.js',

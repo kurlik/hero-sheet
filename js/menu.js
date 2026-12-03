@@ -2,8 +2,9 @@
 import { html, useState, useRef } from './vendor/preact-htm.js';
 import {
   S, hero, settings, setSetting, openSheet, pushPage, closeSheet, backPage, createHero, switchHero, duplicateHero, deleteHero,
-  moveHero, heroFileText, fileName, parseHeroFile, importHeroes, markBackup, toast, buzz, change,
+  moveHero, heroFileText, fileName, parseHeroFile, importHeroes, markBackup, toast, buzz, change, undo, redo, undoInfo,
 } from './store.js';
+import { openGlance, newFromTemplate } from './extras.js';
 import { Icon, Frame, Segmented, Toggle, Grip, registerSheet, primeKeyboard } from './ui.js';
 import { Portrait, subtitle } from './hero.js';
 import { fmtDate } from './lists.js';
@@ -83,15 +84,31 @@ function backupHint() {
 function MenuSheet({ depth }) {
   const h = hero();
   const st = settings();
+  const ui = undoInfo();
   const n = S.index.order.length;
   const share = canShareFiles();
   return html`
     <${Frame} title="Меню" depth=${depth}>
+      ${h && (ui.undo || ui.redo) ? html`
+        <div class="menu-sec undo-sec">
+          <button class="menu-row" disabled=${!ui.undo} onClick=${() => { closeSheet(); setTimeout(undo, 60); }}>
+            <span class="menu-ic"><${Icon} n="undo-2" /></span>
+            <span class="menu-tx"><span class="menu-l">Отменить</span><span class="menu-h">${ui.undo || 'Нечего отменять'}</span></span>
+          </button>
+          <button class="menu-row" disabled=${!ui.redo} onClick=${() => { closeSheet(); setTimeout(redo, 60); }}>
+            <span class="menu-ic"><${Icon} n="redo-2" /></span>
+            <span class="menu-tx"><span class="menu-l">Вернуть на шаг вперёд</span><span class="menu-h">${ui.redo || 'Нечего возвращать'}</span></span>
+          </button>
+        </div>` : null}
       ${h ? html`
         <div class="menu-sec">
           <div class="menu-cap">Герой «${h.name || 'Без имени'}»</div>
+          <${Row} icon="scan-eye" label="За столом" hint="Шкалы, состояния и числа крупно" onClick=${() => { closeSheet(); setTimeout(openGlance, 240); }} />
           <${Row} icon="download" label="Сохранить в файл" hint=${backupHint()} onClick=${() => downloadHeroes([h])} />
           ${share ? html`<${Row} icon="share-2" label="Отправить файлом" hint="В мессенджер, в «Файлы», на почту" onClick=${() => shareHeroes([h])} />` : null}
+          <${Row} icon="clipboard-copy" label="Лист текстом" hint="Скопировать для чата или мастера" go onClick=${() => pushPage('as-text')} />
+          <${Row} icon="clipboard-paste" label="Вставить списком" hint="Много строк разом: характеристики, навыки, вещи" go onClick=${() => { primeKeyboard(); pushPage('paste'); }} />
+          <${Row} icon="list" label="Вкладки" hint="Порядок, названия, свои списки" go onClick=${() => pushPage('tabs')} />
         </div>` : null}
       <div class="menu-sec">
         <div class="menu-cap">Герои</div>
@@ -113,6 +130,13 @@ function MenuSheet({ depth }) {
         <div class="menu-cap">За столом</div>
         <${Toggle} on=${st.wake} label="Не гасить экран" hint=${'wakeLock' in navigator ? 'Пока приложение открыто' : 'Этот браузер не умеет держать экран'} onChange=${v => setSetting('wake', v)} />
         <${Toggle} on=${st.vib} label="Вибрация" hint="Лёгкий отклик на касания (Android)" onChange=${v => setSetting('vib', v)} />
+        <${Toggle} on=${st.kpPlus} label="«+» на цифровой панели" hint="Сложить несколько чисел: 7 + 5 урона" onChange=${v => setSetting('kpPlus', v)} />
+      </div>
+      <div class="menu-sec">
+        <div class="menu-cap">Лист</div>
+        <${Toggle} on=${st.undoBar} label="Отмена и возврат сверху" hint="Кнопки ↶ ↷ в верхней строке" onChange=${v => setSetting('undoBar', v)} />
+        <${Toggle} on=${st.dense} label="Плотная укладка блоков" hint="Узкие блоки заполняют пустоты, порядок может сдвинуться" onChange=${v => setSetting('dense', v)} />
+        <${Toggle} on=${st.compact} label="Компактно" hint="Меньше отступов, больше влезает на экран" onChange=${v => setSetting('compact', v)} />
       </div>
       <div class="menu-sec">
         <div class="menu-cap">Приложение</div>
@@ -195,6 +219,7 @@ function HeroActions({ id, depth }) {
       <div class="menu-sec">
         ${id !== S.index.active ? html`<${Row} icon="user-round" label="Открыть" onClick=${() => { switchHero(id); closeSheet(); }} />` : null}
         <${Row} icon="copy" label="Сделать копию" hint="Например, перед повышением уровня" onClick=${() => { duplicateHero(id); toast('Копия создана'); backPage(); }} />
+        <${Row} icon="layers" label="Новый герой по образцу" hint="Та же раскладка и названия, значения пустые" onClick=${() => newFromTemplate(id)} />
         <${Row} icon="download" label="Сохранить в файл" onClick=${() => downloadHeroes([h])} />
         ${canShareFiles() ? html`<${Row} icon="share-2" label="Отправить файлом" onClick=${() => shareHeroes([h])} />` : null}
         ${sure ? html`

@@ -28,6 +28,29 @@ export function useAutoFocus(ref, on = true) {
   }, []);
 }
 
+// ---------- размеры ----------
+export const remPx = () => parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+// Ширина элемента (следит за изменениями)
+export function useWidth(ref) {
+  const [w, setW] = useState(0);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    setW(el.clientWidth);
+    if (!window.ResizeObserver) return;
+    let raf = 0;
+    const ro = new ResizeObserver(() => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => setW(el.clientWidth)); });
+    ro.observe(el);
+    return () => { cancelAnimationFrame(raf); ro.disconnect(); };
+  }, []);
+  return w;
+}
+// Сколько плиток в ряд: плитка не уже 5,75rem (на телефоне выходит 3), не больше 6; в узком блоке хотя бы 2, если влезают
+export function tileCols(w, rem = 16) {
+  const c = Math.floor((w + 8) / (rem * 5.75 + 8));
+  return Math.max(c < 2 && w >= rem * 9.5 ? 2 : 1, Math.min(6, c));
+}
+
 // ---------- шторка ----------
 const SHEETS = {};
 export function registerSheet(kind, comp) { SHEETS[kind] = comp; }
@@ -160,42 +183,53 @@ export function Segmented({ value, options, onChange, cls = '' }) {
     </div>`;
 }
 
-// Степпер: − значение +. Держишь кнопку — значение бежит.
-export function Stepper({ value, onStep, big = false, label, children }) {
+// Кнопка с повтором: касание — один шаг, держишь — шаги бегут всё быстрее.
+export function HoldBtn({ onStep, icon, label, cls = 'step-b', disabled = false }) {
   const hold = useRef(null);
-  const start = (d, e) => {
+  const fn = useRef(onStep);
+  fn.current = onStep;   // повтор зовёт свежий обработчик, а не тот, что был при касании
+  const stop = () => { clearTimeout(hold.current); hold.current = null; };
+  const start = e => {
+    if (e.button > 0) return;
     e.preventDefault();
-    onStep(d); buzz();
+    stop();
+    fn.current(); buzz();
     let n = 0;
-    const tick = () => { n++; onStep(d); hold.current = setTimeout(tick, n > 8 ? 60 : 110); };
+    const tick = () => { n++; fn.current(); if (n % 5 === 0) buzz(4); hold.current = setTimeout(tick, n > 8 ? 60 : 110); };
     hold.current = setTimeout(tick, 420);
   };
-  const stop = () => { clearTimeout(hold.current); hold.current = null; };
   useEffect(() => stop, []);
-  const btn = (d, n, lbl) => html`<button class="step-b" aria-label=${lbl}
-      onPointerDown=${e => start(d, e)} onPointerUp=${stop} onPointerLeave=${stop} onPointerCancel=${stop}
-      onKeyDown=${e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onStep(d); } }}
-      onContextMenu=${e => e.preventDefault()}><${Icon} n=${n} /></button>`;
+  return html`<button class=${cls} aria-label=${label} disabled=${disabled}
+      onPointerDown=${start} onPointerUp=${stop} onPointerLeave=${stop} onPointerCancel=${stop}
+      onClick=${e => { if (e.detail === 0) fn.current(); }}
+      onContextMenu=${e => e.preventDefault()}><${Icon} n=${icon} /></button>`;
+}
+
+// Степпер: − значение +. Держишь кнопку — значение бежит.
+export function Stepper({ value, onStep, big = false, label, children }) {
   return html`
     <div class=${'stepper' + (big ? ' big' : '')} aria-label=${label}>
-      ${btn(-1, 'minus', 'Меньше')}
+      <${HoldBtn} icon="minus" label="Меньше" onStep=${() => onStep(-1)} />
       <div class="step-v">${children || pretty(value)}</div>
-      ${btn(1, 'plus', 'Больше')}
+      <${HoldBtn} icon="plus" label="Больше" onStep=${() => onStep(1)} />
     </div>`;
 }
 
-// Цифровая панель (без системной клавиатуры)
-export function Keypad({ value, onChange, onEnter }) {
+// Цифровая панель (без системной клавиатуры). plus — строка «+»: сложить несколько чисел (7 + 5)
+export function Keypad({ value, onChange, onEnter, plus = false }) {
   const press = k => {
     buzz(6);
+    const term = value.split('+').pop();
     if (k === 'C') onChange('');
     else if (k === '<') onChange(value.slice(0, -1));
-    else if (value.length < 5) onChange(value === '0' ? k : value + k);
+    else if (k === '+') { if (plus && value && !value.endsWith('+') && value.split('+').length < 9) onChange(value + '+'); }
+    else if (term.length < 5) onChange(term === '0' ? value.slice(0, -1) + k : value + k);
   };
   useEffect(() => {
     const onKey = e => {
       if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
       if (/^\d$/.test(e.key)) { e.preventDefault(); press(e.key); }
+      else if (e.key === '+' && plus) { e.preventDefault(); press('+'); }
       else if (e.key === 'Backspace') { e.preventDefault(); press('<'); }
       else if (e.key === 'Enter' && onEnter) { e.preventDefault(); onEnter(); }
     };
@@ -204,10 +238,11 @@ export function Keypad({ value, onChange, onEnter }) {
   });
   const keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'C', '0', '<'];
   return html`
-    <div class="keypad">
+    <div class=${'keypad' + (plus ? ' with-plus' : '')}>
       ${keys.map(k => html`<button key=${k} class=${'kp' + (k === 'C' || k === '<' ? ' kp-fn' : '')}
         aria-label=${k === '<' ? 'Стереть' : k === 'C' ? 'Очистить' : k} onClick=${() => press(k)}>
         ${k === '<' ? html`<${Icon} n="chevron-left" />` : k}</button>`)}
+      ${plus ? html`<button class="kp kp-fn kp-plus" aria-label="Плюс: сложить ещё число" onClick=${() => press('+')}><${Icon} n="plus" /> ещё число</button>` : null}
     </div>`;
 }
 
@@ -231,6 +266,38 @@ function scrollParent(el) {
   }
   return null;
 }
+// Сетка (блоки, плитки): соседи сразу отъезжают туда, где окажутся, если отпустить сейчас.
+// Раскладку «после» меряем на невидимой копии сетки с пустышками тех же размеров.
+function gridLayout(box, items, rects, order) {
+  const br = box.getBoundingClientRect();
+  const ghost = box.cloneNode(false);
+  ghost.removeAttribute('data-dg');
+  ghost.classList.remove('drag-on');
+  ghost.style.position = 'absolute';
+  ghost.style.visibility = 'hidden';
+  ghost.style.pointerEvents = 'none';
+  ghost.style.left = '0px';
+  ghost.style.top = '0px';
+  ghost.style.width = br.width + 'px';
+  ghost.style.margin = '0';
+  ghost.setAttribute('aria-hidden', 'true');
+  order.forEach(i => {
+    const el = items[i], d = document.createElement('div');
+    const cs = getComputedStyle(el);
+    d.style.gridColumn = el.style.gridColumn || cs.gridColumnStart + ' / ' + cs.gridColumnEnd;
+    d.style.gridRow = el.style.gridRow || 'auto';
+    d.style.height = rects[i].height + 'px';
+    d.style.minWidth = '0';
+    if (cs.display === 'none') d.style.display = 'none';
+    ghost.appendChild(d);
+  });
+  box.parentElement.appendChild(ghost);
+  const gr = ghost.getBoundingClientRect();
+  const pos = [];
+  [...ghost.children].forEach((d, k) => { const r = d.getBoundingClientRect(); pos[order[k]] = { x: r.left - gr.left, y: r.top - gr.top }; });
+  ghost.remove();
+  return pos;
+}
 export function dragStart(e, onDrop, grid = false) {
   if (e.button > 0) return;
   const handle = e.currentTarget;
@@ -246,10 +313,12 @@ export function dragStart(e, onDrop, grid = false) {
   const sc = scrollParent(box);
   const getScroll = () => (sc ? sc.scrollTop : window.scrollY);
   const rects = items.map(el => el.getBoundingClientRect());
+  const box0 = box.getBoundingClientRect();
+  const home = rects.map(r => ({ x: r.left - box0.left, y: r.top - box0.top }));   // места в сетке до перетаскивания
   const gap = items.length > 1 && !grid ? Math.max(0, rects[1].top - rects[0].bottom) : 0;
   const s0 = getScroll();
   const x0 = e.clientX, y0 = e.clientY;
-  let lx = x0, ly = y0, to = from, raf = 0, live = true;
+  let lx = x0, ly = y0, to = from, shown = from, raf = 0, live = true, slots = home;
   item.classList.add('dragging');
   box.classList.add('drag-on');
   buzz(12);
@@ -258,8 +327,8 @@ export function dragStart(e, onDrop, grid = false) {
     const ds = getScroll() - s0;
     const dy = ly - y0 + ds, dx = lx - x0;
     const r = rects[from];
-    item.style.transform = grid ? `translate(${dx}px,${dy}px) scale(1.04)` : `translateY(${dy}px) scale(1.02)`;
     if (!grid) {
+      item.style.transform = `translateY(${dy}px) scale(1.02)`;
       const c = r.top + r.height / 2 + dy;
       to = from;
       for (let i = from + 1; i < rects.length; i++) if (c > rects[i].top + rects[i].height / 2) to = i;
@@ -272,16 +341,31 @@ export function dragStart(e, onDrop, grid = false) {
         if (from > to && i < from && i >= to) s = h;
         el.style.transform = s ? `translateY(${s}px)` : '';
       });
-    } else {
-      const cx = r.left + r.width / 2 + dx, cy = r.top + r.height / 2 + dy;
-      let best = from, bd = Infinity;
-      rects.forEach((q, i) => {
-        const d = (q.left + q.width / 2 - cx) ** 2 + (q.top + q.height / 2 - cy) ** 2;
-        if (d < bd) { bd = d; best = i; }
-      });
-      to = best;
-      items.forEach((el, i) => el.classList.toggle('drop-target', i === to && i !== from));
+      return;
     }
+    // куда встанет: место (в исходной сетке), чей центр ближе к центру тащимого
+    const cx = r.left + r.width / 2 + dx, cy = r.top + r.height / 2 + dy;
+    let best = from, bd = Infinity;
+    rects.forEach((q, i) => {
+      if (!q.width) return;
+      const d = (q.left + q.width / 2 - cx) ** 2 + (q.top + q.height / 2 - cy) ** 2;
+      if (d < bd) { bd = d; best = i; }
+    });
+    to = best;
+    if (to !== shown) {
+      shown = to;
+      const order = items.map((_, i) => i);
+      order.splice(from, 1);
+      order.splice(to, 0, from);
+      slots = to === from ? home : gridLayout(box, items, rects, order);
+      items.forEach((el, i) => {
+        if (i === from) return;
+        const mx = slots[i].x - home[i].x, my = slots[i].y - home[i].y;
+        el.style.transform = mx || my ? `translate(${mx}px,${my}px)` : '';
+      });
+      buzz(4);
+    }
+    item.style.transform = `translate(${dx}px,${dy}px) scale(1.04)`;
   };
   const loop = () => {
     if (!live) return;
@@ -303,10 +387,25 @@ export function dragStart(e, onDrop, grid = false) {
     handle.removeEventListener('pointermove', move);
     handle.removeEventListener('pointerup', end);
     handle.removeEventListener('pointercancel', end);
+    const moved = to !== from && ev.type !== 'pointercancel';
+    // где тащимое сейчас — чтобы мягко довести его до места (соседи уже стоят где надо)
+    const was = item.getBoundingClientRect();
+    box.classList.remove('drag-on');
     items.forEach(el => { el.style.transform = ''; el.classList.remove('drop-target'); });
     item.classList.remove('dragging');
-    box.classList.remove('drag-on');
-    if (to !== from) { buzz(10); onDrop(from, to); }
+    if (moved) { buzz(10); onDrop(from, to); }
+    requestAnimationFrame(() => {
+      if (!item.isConnected) return;
+      const now = item.getBoundingClientRect();
+      const fx = was.left - now.left, fy = was.top - now.top;
+      if (Math.abs(fx) < 2 && Math.abs(fy) < 2) return;
+      item.style.transition = 'none';
+      item.style.transform = `translate(${fx}px,${fy}px)`;
+      item.getBoundingClientRect();
+      item.style.transition = 'transform .2s cubic-bezier(.2, .8, .2, 1)';
+      item.style.transform = '';
+      setTimeout(() => { item.style.transition = ''; }, 240);
+    });
   };
   handle.addEventListener('pointermove', move);
   handle.addEventListener('pointerup', end);

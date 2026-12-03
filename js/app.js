@@ -1,32 +1,34 @@
 // Оболочка: верхняя строка, вкладки, раскладка телефона и планшета, первый запуск.
 import { html, useEffect, useLayoutEffect, useRef } from './vendor/preact-htm.js';
-import { S, hero, useStore, openSheet, setTab, emit, buzz, settings } from './store.js';
+import { S, hero, useStore, openSheet, setTab, emit, buzz, settings, undo, redo, undoInfo } from './store.js';
 import { Icon, SheetHost, ToastHost } from './ui.js';
-import { HeroPane, Portrait, firstHealth } from './hero.js';
-import { SkillsPane, BagPane, NotesPane } from './lists.js';
+import { HeroPane, Portrait, topTracks } from './hero.js';
+import { SkillsPane, BagPane, NotesPane, ListPane } from './lists.js';
 import { newHeroFlow, pickHeroFile } from './menu.js';
+import { Glance } from './extras.js';
+import { heroTabs } from './model.js';
 
-const TABS = [
-  ['hero', 'Герой', 'user-round'],
-  ['skills', 'Навыки', 'sparkles'],
-  ['bag', 'Сумка', 'backpack'],
-  ['notes', 'Записи', 'notebook-pen'],
-];
 const PANES = { hero: HeroPane, skills: SkillsPane, bag: BagPane, notes: NotesPane };
+// Содержимое вкладки (свой список — один компонент с kind, чтобы поле поиска не пересоздавалось)
+const paneEl = k => (PANES[k] ? html`<${PANES[k]} key=${k} />` : html`<${ListPane} kind=${k} key=${k} />`);
 
-// Виден ли блок здоровья (иначе показываем его числа в верхней строке)
-let hpVisible = true, io = null, watched = null;
-function watchHealth() {
-  const el = document.querySelector('.trk-health');
-  if (el === watched) return;
+// Видна ли шкала на экране (иначе показываем её числа в верхней строке)
+const seen = new Map();   // id шкалы → видна ли
+let io = null, watchedKey = '';
+function watchTracks(ids) {
+  const els = ids.map(id => document.querySelector(`[data-tid="${id}"]`));
+  const key = ids.join(',') + '|' + els.map(e => (e ? 1 : 0)).join('');
+  if (key === watchedKey && els.every(e => !e || e.isConnected)) return;
+  watchedKey = key;
   if (io) io.disconnect();
-  watched = el;
-  if (!el || !window.IntersectionObserver) { if (!hpVisible) { hpVisible = true; emit(); } return; }
+  seen.clear();
+  if (!window.IntersectionObserver) return;
   io = new IntersectionObserver(es => {
-    const v = es[es.length - 1].isIntersecting;
-    if (v !== hpVisible) { hpVisible = v; emit(); }
+    let ch = false;
+    es.forEach(e => { const id = e.target.getAttribute('data-tid'); if (seen.get(id) !== e.isIntersecting) { seen.set(id, e.isIntersecting); ch = true; } });
+    if (ch) emit();
   }, { rootMargin: '-56px 0px 0px 0px' });
-  io.observe(el);
+  els.forEach(el => { if (el) io.observe(el); });
 }
 
 function toggleEdit() {
@@ -42,21 +44,26 @@ function toggleEdit() {
 
 function TopBar() {
   const h = hero();
-  const fh = firstHealth(h);
   const heroTabVisible = S.ui.wide || S.ui.tab === 'hero';
-  const showHp = fh && !(heroTabVisible && hpVisible) && !S.ui.edit;
-  const t = fh && fh.t;
+  const tops = S.ui.edit ? [] : topTracks(h).filter(({ t }) => !(heroTabVisible && seen.get(t.id) !== false && document.querySelector(`[data-tid="${t.id}"]`)));
+  const st = settings();
+  const ui = st.undoBar && !S.ui.edit ? undoInfo() : null;
   return html`
-    <header class=${'topbar' + (S.ui.edit ? ' editing' : '') + (showHp ? ' with-hp' : '')}>
+    <header class=${'topbar' + (S.ui.edit ? ' editing' : '') + (tops.length ? ' with-hp' : '') + (tops.length > 1 ? ' two' : '') + (ui ? ' undo' : '')}>
       <button class="tb-hero" onClick=${() => openSheet('heroes')} aria-label="Герои">
         <${Portrait} h=${h} size="s" />
         <span class="tb-name">${S.ui.edit ? 'Правка листа' : (h.name || 'Безымянный герой')}</span>
         ${S.ui.edit ? null : html`<${Icon} n="chevron-down" cls="tb-chev" />`}
       </button>
-      ${showHp ? html`
-        <button class=${'tb-hp c-' + t.color + (t.max > 0 && t.cur / t.max <= 0.25 ? ' low' : '')} onClick=${() => openSheet('track', { bid: fh.b.id, tid: t.id, mode: 'dmg' })} aria-label=${'Здоровье ' + t.cur + ' из ' + t.max}>
-          <${Icon} n="heart" /><b class="num">${t.cur}</b><span>/${t.max}</span>${t.temp ? html`<i class="num">+${t.temp}</i>` : null}
-        </button>` : null}
+      ${tops.map(({ b, t }) => html`
+        <button key=${t.id} class=${'tb-hp c-' + t.color + (t.kind === 'health' ? '' : ' other') + (t.max > 0 && t.kind !== 'counter' && t.cur / t.max <= 0.25 ? ' low' : '')}
+          onClick=${() => openSheet('track', { bid: b.id, tid: t.id, mode: t.kind === 'health' ? 'dmg' : t.kind === 'counter' ? 'add' : 'sub' })}
+          aria-label=${`${t.name || 'Шкала'} ${t.cur}${t.max > 0 && t.kind !== 'counter' ? ' из ' + t.max : ''}`}>
+          ${t.kind === 'health' ? html`<${Icon} n="heart" />` : html`<i class="tb-dot"></i>`}<b class="num">${t.cur}</b>${t.max > 0 && t.kind !== 'counter' ? html`<span>/${t.max}</span>` : null}${t.temp ? html`<i class="num">+${t.temp}</i>` : null}
+        </button>`)}
+      ${ui ? html`
+        <button class="icon-btn tb-undo" aria-label=${ui.undo ? 'Отменить: ' + ui.undo : 'Отменять нечего'} disabled=${!ui.undo} onClick=${undo}><${Icon} n="undo-2" /></button>
+        <button class="icon-btn tb-undo" aria-label=${ui.redo ? 'Вернуть: ' + ui.redo : 'Возвращать нечего'} disabled=${!ui.redo} onClick=${redo}><${Icon} n="redo-2" /></button>` : null}
       ${S.ui.edit ? html`
         <button class="btn primary sm" onClick=${toggleEdit}><${Icon} n="check" /> Готово</button>` : html`
         <button class="icon-btn" aria-label="Правка листа: порядок, названия, удаление" onClick=${toggleEdit}><${Icon} n="pencil" /></button>`}
@@ -132,7 +139,7 @@ function initSwipe() {
     swallowUntil = Date.now() + 400;
     if (!(Math.abs(dx) > 30 && (Math.abs(dx) > innerWidth * .22 || v > .5))) { swipePlace(0, true); return; }
     swipePlace(0, false);
-    const keys = TABS.map(t => t[0]), i = Math.max(0, keys.indexOf(S.ui.tab)), dir = dx < 0 ? 1 : -1;
+    const keys = heroTabs(hero()).map(t => t[0]), i = Math.max(0, keys.indexOf(S.ui.tab)), dir = dx < 0 ? 1 : -1;
     swipeIn = dir;
     goTab(keys[(i + dir + keys.length) % keys.length]);
   };
@@ -143,10 +150,10 @@ function initSwipe() {
 }
 initSwipe();
 
-function TabBar() {
+function TabBar({ tabs }) {
   return html`
-    <nav class="tabbar" aria-label="Разделы">
-      ${TABS.map(([k, l, ic]) => html`
+    <nav class=${'tabbar' + (tabs.length > 4 ? ' many' : '')} aria-label="Разделы">
+      ${tabs.map(([k, l, ic]) => html`
         <button key=${k} class=${'tab' + (S.ui.tab === k ? ' on' : '')} aria-current=${S.ui.tab === k ? 'page' : null} onClick=${() => goTab(k)}>
           <${Icon} n=${ic} /><span>${l}</span>
         </button>`)}
@@ -162,29 +169,29 @@ function SideTabs({ tabs }) {
     </div>`;
 }
 
-function Panes() {
+function Panes({ tabs }) {
   const tab = S.ui.tab;
-  if (S.ui.xwide) {
-    const side = tab === 'notes' ? 'notes' : 'bag';
-    const Side = PANES[side];
+  const rest = tabs.filter(t => t[0] !== 'hero');
+  if (S.ui.xwide && rest.length > 1) {
+    const mid = rest[0], others = rest.slice(1);
+    const side = others.some(t => t[0] === tab) ? tab : others[0][0];
     return html`
       <main class="panes three">
         <section class="pane pane-hero" key="h"><${HeroPane} /></section>
-        <section class="pane" key="s"><div class="pane-cap"><${Icon} n="sparkles" />Навыки</div><${SkillsPane} /></section>
-        <section class="pane" key="b"><${SideTabs} tabs=${TABS.slice(2)} /><${Side} /></section>
+        <section class="pane" key="s"><div class="pane-cap"><${Icon} n=${mid[2]} />${mid[1]}</div>${paneEl(mid[0])}</section>
+        <section class="pane" key="b">${others.length > 1 ? html`<${SideTabs} tabs=${others} />` : html`<div class="pane-cap"><${Icon} n=${others[0][2]} />${others[0][1]}</div>`}${paneEl(side)}</section>
       </main>`;
   }
-  if (S.ui.wide) {
-    const side = tab === 'hero' ? 'skills' : tab;
-    const Side = PANES[side];
+  if ((S.ui.wide || S.ui.xwide) && rest.length) {
+    const side = rest.some(t => t[0] === tab) ? tab : rest[0][0];
     return html`
       <main class="panes two">
         <section class="pane pane-hero" key="h"><${HeroPane} /></section>
-        <section class="pane" key="s"><${SideTabs} tabs=${TABS.slice(1)} /><${Side} key=${side} /></section>
+        <section class="pane" key="s"><${SideTabs} tabs=${rest} />${paneEl(side)}</section>
       </main>`;
   }
-  const P = PANES[tab] || HeroPane;
-  return html`<main class="panes one"><section class="pane" key=${tab}><${P} /></section></main>`;
+  const k = tabs.some(t => t[0] === tab) ? tab : 'hero';
+  return html`<main class="panes one"><section class="pane" key=${k}>${paneEl(k)}</section></main>`;
 }
 
 function Welcome() {
@@ -217,7 +224,9 @@ export function App() {
   const st = settings();
   const tab = S.ui.tab;
 
-  useEffect(() => { watchHealth(); });
+  useEffect(() => { if (h) watchTracks(topTracks(h).map(x => x.t.id)); });
+  // свой цвет героя
+  useEffect(() => { document.documentElement.dataset.accent = (h && h.accent) || ''; }, [h && h.accent]);
   useLayoutEffect(() => {
     if (!S.ui.wide && !S.ui.xwide) window.scrollTo(0, scrollMemo[tab] || 0);
     const el = swipeIn && document.querySelector('.panes.one > .pane');
@@ -230,14 +239,16 @@ export function App() {
   useEffect(() => {
     document.documentElement.classList.toggle('editing', !!S.ui.edit);
   }, [S.ui.edit]);
-  useEffect(() => { applyLook(st); }, [st.theme, st.scale]);
+  useEffect(() => { applyLook(st); }, [st.theme, st.scale, st.compact]);
+  const tabs = heroTabs(h);
 
   return html`
     <div class=${'app' + (h ? '' : ' no-hero')}>
       ${h ? html`
         <${TopBar} />
-        <${Panes} />
-        ${!S.ui.wide ? html`<${TabBar} />` : null}` : html`<${Welcome} />`}
+        <${Panes} tabs=${tabs} />
+        ${!S.ui.wide && tabs.length > 1 ? html`<${TabBar} tabs=${tabs} />` : null}` : html`<${Welcome} />`}
+      ${h && S.ui.glance ? html`<${Glance} />` : null}
       <${UpdateBar} />
       ${S.ui.storageError ? html`<div class="storage-err" role="alert"><${Icon} n="hard-drive" /> Не получилось сохранить: на устройстве не хватает места. Сохрани героя в файл через ☰.</div>` : null}
       <${ToastHost} />
@@ -251,6 +262,7 @@ export function applyLook(st) {
   const root = document.documentElement;
   root.dataset.theme = theme;
   root.style.fontSize = (Number(st.scale) || 1) * 100 + '%';
+  root.classList.toggle('compact', !!st.compact);
   const meta = document.querySelector('meta[name="theme-color"]');
   if (meta) meta.setAttribute('content', theme === 'light' ? '#f3ede1' : '#0b0f17');
 }
