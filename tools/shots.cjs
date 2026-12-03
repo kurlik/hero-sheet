@@ -1,5 +1,5 @@
 // Снимки всех экранов и шторок на разных ширинах и в обеих темах + проверка, что ничего не вылезает.
-// node tools/shots.cjs <папка> [ширины через запятую] [темы через запятую]
+// node tools/shots.cjs <папка> [ширины через запятую] [темы через запятую]   (FREE=1 — со свободной расстановкой)
 const { chromium } = require('playwright');
 const fs = require('fs');
 const path = require('path');
@@ -40,12 +40,12 @@ const OVERFLOW = () => {
   for (const theme of themes) for (const w of widths) {
     const phone = w < 720;
     const ctx = await b.newContext({ viewport: { width: w, height: phone ? 800 : 900 }, deviceScaleFactor: 1, hasTouch: phone, isMobile: phone, serviceWorkers: 'block' });
-    await ctx.addInitScript(([h, theme]) => {
+    await ctx.addInitScript(([h, theme, free]) => {
       if (!localStorage.getItem('lh:index')) {
         localStorage.setItem('lh:hero:' + h.id, JSON.stringify(h));
-        localStorage.setItem('lh:index', JSON.stringify({ v: 1, order: [h.id], active: h.id, settings: { theme, scale: 1, wake: false, vib: true }, backup: 0 }));
+        localStorage.setItem('lh:index', JSON.stringify({ v: 1, order: [h.id], active: h.id, settings: { theme, scale: 1, wake: false, vib: true, free }, backup: 0 }));
       }
-    }, [hero, theme]);
+    }, [hero, theme, !!process.env.FREE]);
     const p = await ctx.newPage();
     const errs = [];
     p.on('pageerror', e => errs.push(e.message));

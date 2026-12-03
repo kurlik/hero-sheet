@@ -1,7 +1,7 @@
 // Меню ☰: герои, файлы, вид, настройки игры, установка и сведения о данных.
 import { html, useState, useRef } from './vendor/preact-htm.js';
 import {
-  S, hero, settings, setSetting, openSheet, pushPage, closeSheet, backPage, createHero, switchHero, duplicateHero, deleteHero,
+  S, hero, settings, setSetting, setFree, openSheet, pushPage, closeSheet, backPage, createHero, switchHero, duplicateHero, deleteHero,
   moveHero, heroFileText, fileName, parseHeroFile, importHeroes, markBackup, toast, buzz, change, undo, redo, undoInfo,
 } from './store.js';
 import { openGlance, newFromTemplate } from './extras.js';
@@ -135,7 +135,8 @@ function MenuSheet({ depth }) {
       <div class="menu-sec">
         <div class="menu-cap">Лист</div>
         <${Toggle} on=${st.undoBar} label="Кнопки отмены ↶ ↷" hint="В шапке рядом с ✎ ☰ и в строке, когда она выезжает" onChange=${v => setSetting('undoBar', v)} />
-        <${Toggle} on=${st.dense} label="Плотная укладка блоков" hint="Узкие блоки заполняют пустоты, порядок может сдвинуться" onChange=${v => setSetting('dense', v)} />
+        <${Toggle} on=${!!st.free} label="Свободная расстановка" hint="Блок стоит, где поставишь в правке ✎: с пустым местом вокруг, хоть посередине экрана" onChange=${v => setFree(v)} />
+        ${st.free ? null : html`<${Toggle} on=${st.dense} label="Плотная укладка блоков" hint="Узкие блоки заполняют пустоты, порядок может сдвинуться" onChange=${v => setSetting('dense', v)} />`}
         <${Toggle} on=${st.compact} label="Компактно" hint="Меньше отступов, больше влезает на экран" onChange=${v => setSetting('compact', v)} />
       </div>
       <div class="menu-sec">

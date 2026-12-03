@@ -1,9 +1,9 @@
 // Экран «Герой»: блоки (шапка, характеристики, шкалы, состояния, снаряжение, заметки) и их шторки.
-import { html, useState, useRef, useEffect, useLayoutEffect, useMemo } from './vendor/preact-htm.js';
-import { S, hero, change, openSheet, pushPage, backPage, closeSheet, buzz, toast, snapshot, offerUndo, settings, whenClosed, toggleEdit, backupStale, undo, redo, undoInfo } from './store.js';
+import { html, useState, useRef, useEffect, useLayoutEffect, useMemo, useCallback } from './vendor/preact-htm.js';
+import { S, hero, change, openSheet, pushPage, backPage, closeSheet, buzz, toast, snapshot, offerUndo, settings, whenClosed, toggleEdit, backupStale, undo, redo, undoInfo, quiet } from './store.js';
 import {
   Icon, Frame, Field, AutoText, Segmented, Stepper, HoldBtn, Keypad, Empty, Grip, Toggle, ColorPick, moveIn, registerSheet, primeKeyboard, useAutoFocus,
-  remPx, useWidth, tileCols,
+  remPx, useWidth, tileCols, scrollParent,
 } from './ui.js';
 import {
   uid, BLOCK_TYPES, TRACK_KINDS, newBlock, newTrack, newStat, stepValue, hasPlus, nextPlus, pretty, dndMod, hasNumber, applyTrack,
@@ -34,7 +34,7 @@ export function Portrait({ h, size = 'm', onClick }) {
 }
 
 // ---------- экран ----------
-const resetLayout = () => change(hh => hh.blocks.forEach(b => { b.w = GRID.cols; b.h = 0; b.view = 'auto'; if (b.type !== 'head') b.bare = false; b.fold = false; }), 'Раскладка сброшена: все блоки во всю ширину');
+const resetLayout = () => change(hh => hh.blocks.forEach(b => { b.w = GRID.cols; b.h = 0; b.view = 'auto'; if (b.type !== 'head') b.bare = false; b.fold = false; delete b.x; delete b.y; }), 'Раскладка сброшена: все блоки во всю ширину');
 // Прокрутить к блоку, когда шторка закроется (с открытой клавиатурой прокрутка сдвигает шторку)
 export const scrollToBlock = bid => whenClosed(() => {
   const el = document.querySelector(`[data-bid="${bid}"]`);
@@ -47,11 +47,50 @@ export function HeroPane() {
   const edit = S.ui.edit;
   const content = h.blocks.some(b => b.type !== 'head');
   const list = gridBlocks(h);
+  const free = !!settings().free;
+  const boxRef = useRef(null);
+  // высоты блоков (в рядах CSS): каждый блок меряет себя сам и сообщает сюда — свободной расстановке они нужны все
+  const rowsRef = useRef({});
+  const [, bump] = useState(0);
+  const freeRef = useRef(free);
+  freeRef.current = free;
+  const onRows = useCallback((id, n) => { if (rowsRef.current[id] !== n) { rowsRef.current[id] = n; if (freeRef.current) bump(x => x + 1); } }, []);
+  // свободная расстановка, но мест ещё нет (только включили, старый герой, файл): сначала стоят как раньше, потом запоминаем
+  const adopt = free && list.length > 0 && !list.some(hasPos);
+  const lay = free && !adopt ? freeLayout(list, rowsRef.current) : null;
+  const layRef = useRef(lay);
+  layRef.current = lay;
+  const missing = !!lay && list.some(b => !hasPos(b));
+  useLayoutEffect(() => {
+    if (!adopt && !missing) return;
+    // ждём шрифты и два кадра: до них подписи выше, и места запомнились бы с лишними щелями
+    let raf = 0, off = false;
+    const fonts = document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve();
+    fonts.then(() => { if (!off) raf = requestAnimationFrame(() => { raf = requestAnimationFrame(() => {
+      const box = boxRef.current;
+      if (adopt) {
+        if (!box) return;
+        const g = box.getBoundingClientRect(), colW = g.width / GRID.cols, sub = remPx() * CSS_ROW;
+        const at = {};
+        box.querySelectorAll(':scope > .blk-cell').forEach(c => {
+          const r = c.getBoundingClientRect();
+          at[c.dataset.bid] = { x: Math.round((r.left - g.left) / colW), y: Math.max(0, Math.round((r.top - g.top) / sub)) };
+        });
+        quiet(hh => gridBlocks(hh).forEach(b => { const p = at[b.id]; if (p) { b.x = Math.min(p.x, GRID.cols - b.w); b.y = p.y; } }));
+      } else if (layRef.current) {
+        const L = layRef.current;
+        quiet(hh => gridBlocks(hh).forEach(b => { const p = L.get(b.id); if (p && !hasPos(b)) { b.x = p.x; b.y = p.r; } }));
+      }
+    }); }); });
+    return () => { off = true; cancelAnimationFrame(raf); };
+  }, [adopt, missing, h.id]);
+  // на экране и для чтения с экрана — сверху вниз, слева направо
+  const shown = lay ? list.slice().sort((a, b) => lay.get(a.id).r - lay.get(b.id).r || lay.get(a.id).x - lay.get(b.id).x) : list;
   return html`
     <div class="pane-in hero-pane">
       ${list.length ? html`
-        <div class=${'blocks' + (settings().dense ? ' dense' : '')}>
-          ${list.map(b => html`<${Block} key=${b.id} b=${b} edit=${edit} />`)}
+        <div class=${'blocks' + (lay ? ' free' : settings().dense ? ' dense' : '')} ref=${boxRef}>
+          ${shown.map((b, i) => html`<${Block} key=${b.id} b=${b} first=${i === 0} edit=${edit} pos=${lay ? lay.get(b.id) : null} onRows=${onRows} getLay=${() => layRef.current} />`)}
         </div>` : null}
       ${!content ? html`
         <${Empty} icon="layers" title="Лист пока пуст"
@@ -62,6 +101,144 @@ export function HeroPane() {
         <button class="add-block" onClick=${() => openSheet('block-add')}><${Icon} n="plus" /> Добавить блок</button>
         <button class="reset-layout" onClick=${resetLayout}><${Icon} n="rotate-ccw" /> Сбросить раскладку</button>` : null}`}
     </div>`;
+}
+
+// ---------- свободная расстановка (1.4.0, ☰ → «Свободная расстановка») ----------
+// У блока колонка x и строка y (ряды CSS по 0,125rem). Пустые места остаются, вверх ничего не прижимается.
+// Если блок вырос (или экран уже и текст переносится), он сдвигает тех, кто под ним, вниз — только на экране,
+// их место в данных то же: блок снова стал ниже — соседи вернулись. Поэтому наложений не бывает ни на какой ширине.
+const hasPos = b => b.y >= 0;
+const spanW = b => Math.min(b.w || GRID.cols, GRID.cols);
+const hit = (a, x, w, r, n) => a.x < x + w && x < a.x + a.w && a.r < r + n && r < a.r + a.rows;
+const fallRows = b => (b.h > 0 ? b.h * SUB : 12 * SUB);
+// Ставит блоки по порядку строк: каждый на своё место или ниже первого, кого задел. Без места — под всеми.
+export function freeLayout(list, rowsOf) {
+  const out = new Map(), placed = [];
+  const order = list.map((b, i) => ({ b, i })).sort((A, B) => {
+    const a = hasPos(A.b), c = hasPos(B.b);
+    if (a !== c) return a ? -1 : 1;
+    return a ? A.b.y - B.b.y || A.b.x - B.b.x || A.i - B.i : A.i - B.i;
+  });
+  for (const { b } of order) {
+    const w = spanW(b), n = rowsOf[b.id] || fallRows(b);
+    let x = 0, r = 0;
+    if (hasPos(b)) { x = Math.min(b.x, GRID.cols - w); r = b.y; }
+    else r = placed.reduce((m, p) => Math.max(m, p.r + p.rows), 0);
+    for (let moved = true, k = 0; moved && k < 500; k++) {
+      moved = false;
+      for (const p of placed) if (hit(p, x, w, r, n)) { r = p.r + p.rows; moved = true; }
+    }
+    const it = { id: b.id, x, w, r, rows: n };
+    placed.push(it);
+    out.set(b.id, it);
+  }
+  return out;
+}
+// Куда встанет блок, отпущенный в строке r: залез на верхнюю половину соседа — встаёт на его место (сосед уедет вниз),
+// на нижнюю — под него
+function settle(others, x, w, r, n) {
+  for (const p of others) if (p.x < x + w && x < p.x + p.w && p.r < r && r < p.r + p.rows && r - p.r < p.rows / 2) { r = p.r; break; }
+  for (let moved = true, k = 0; moved && k < 500; k++) {
+    moved = false;
+    for (const p of others) if (p.x < x + w && x < p.x + p.w && p.r < r && r < p.r + p.rows) { r = p.r + p.rows; moved = true; }
+  }
+  return r;
+}
+// Перетаскивание в свободной расстановке: блок идёт за пальцем, рамка показывает клетку, куда он встанет.
+// Отпустил — блок там; кого он задел, уезжают вниз (вместе с теми, кого задели они). Остальные не двигаются.
+function freeDragStart(e, bid, getLay) {
+  if (e.button > 0) return;
+  const handle = e.currentTarget;
+  const item = handle.closest('.blk-cell');
+  const box = item && item.parentElement;
+  const lay = getLay();
+  const me = lay && lay.get(bid);
+  if (!box || !me) return;
+  e.preventDefault();
+  e.stopPropagation();
+  try { handle.setPointerCapture(e.pointerId); } catch (x) { /* ничего */ }
+  const g = box.getBoundingClientRect(), colW = g.width / GRID.cols, sub = remPx() * CSS_ROW;
+  const others = [...lay.values()].filter(p => p.id !== bid);
+  const floor = others.reduce((m, p) => Math.max(m, p.r + p.rows), 0) + 24 * SUB;   // ниже всех — ещё на 12rem
+  const ghost = document.createElement('div');
+  ghost.className = 'free-ghost';
+  box.appendChild(ghost);
+  const sc = scrollParent(box);   // на планшете листается колонка, на телефоне — страница
+  const getScroll = () => (sc ? sc.scrollTop : window.scrollY);
+  const x0 = e.clientX, y0 = e.clientY, s0 = getScroll();
+  let lx = x0, ly = y0, live = true, raf = 0, tx = me.x, tr = me.r;
+  const place = () => { ghost.style.gridArea = `${tr + 1} / ${tx + 1} / span ${me.rows} / span ${me.w}`; };
+  place();
+  item.classList.add('dragging');
+  box.classList.add('drag-on');
+  buzz(12);
+  const update = () => {
+    const dx = lx - x0, dy = ly - y0 + (getScroll() - s0);
+    item.style.transform = `translate(${dx}px,${dy}px) scale(1.03)`;
+    const x = Math.max(0, Math.min(GRID.cols - me.w, Math.round(me.x + dx / colW)));
+    const r0 = Math.max(0, Math.min(floor, Math.round((me.r + dy / sub) / SUB) * SUB));   // шаг 0,5rem
+    const r = settle(others, x, me.w, r0, me.rows);
+    if (x !== tx || r !== tr) { tx = x; tr = r; place(); buzz(4); }
+  };
+  const loop = () => {
+    if (!live) return;
+    const top = sc ? sc.getBoundingClientRect().top : 40, bottom = sc ? sc.getBoundingClientRect().bottom : window.innerHeight;
+    const edge = 70;
+    let v = 0;
+    if (ly < top + edge) v = -Math.ceil((top + edge - ly) / 6);
+    else if (ly > bottom - edge) v = Math.ceil((ly - bottom + edge) / 6);
+    if (v) { if (sc) sc.scrollTop += v; else window.scrollBy(0, v); update(); }
+    raf = requestAnimationFrame(loop);
+  };
+  raf = requestAnimationFrame(loop);
+  const move = ev => { if (ev.pointerId !== e.pointerId) return; lx = ev.clientX; ly = ev.clientY; update(); };
+  const end = ev => {
+    if (ev.pointerId !== e.pointerId) return;
+    live = false;
+    cancelAnimationFrame(raf);
+    handle.removeEventListener('pointermove', move);
+    handle.removeEventListener('pointerup', end);
+    handle.removeEventListener('pointercancel', end);
+    const was = item.getBoundingClientRect();
+    ghost.remove();
+    box.classList.remove('drag-on');
+    item.classList.remove('dragging');
+    item.style.transform = '';
+    if (ev.type === 'pointercancel' || (tx === me.x && tr === me.r)) return;
+    buzz(10);
+    // запоминаем, где все стоят сейчас: перетащенный — на новом месте, задетые — ниже (каскадом), остальные как были
+    const placed = [{ x: tx, w: me.w, r: tr, rows: me.rows }];
+    const at = {};
+    others.slice().sort((a, c) => a.r - c.r || a.x - c.x).forEach(p => {
+      let r = p.r;
+      for (let moved = true, k = 0; moved && k < 500; k++) {
+        moved = false;
+        for (const q of placed) if (hit(q, p.x, p.w, r, p.rows)) { r = q.r + q.rows; moved = true; }
+      }
+      placed.push({ x: p.x, w: p.w, r, rows: p.rows });
+      at[p.id] = { x: p.x, y: r };
+    });
+    change(hh => gridBlocks(hh).forEach(b => {
+      if (b.id === bid) { b.x = tx; b.y = tr; return; }
+      const p = at[b.id];
+      if (p) { b.x = p.x; b.y = p.y; }
+    }), 'Блок перемещён');
+    requestAnimationFrame(() => {
+      if (!item.isConnected) return;
+      const now = item.getBoundingClientRect();
+      const fx = was.left - now.left, fy = was.top - now.top;
+      if (Math.abs(fx) < 2 && Math.abs(fy) < 2) return;
+      item.style.transition = 'none';
+      item.style.transform = `translate(${fx}px,${fy}px)`;
+      item.getBoundingClientRect();
+      item.style.transition = 'transform .2s cubic-bezier(.2, .8, .2, 1)';
+      item.style.transform = '';
+      setTimeout(() => { item.style.transition = ''; }, 240);
+    });
+  };
+  handle.addEventListener('pointermove', move);
+  handle.addEventListener('pointerup', end);
+  handle.addEventListener('pointercancel', end);
 }
 
 // ↶ ↷ (по желанию, ☰ → «Отмена и возврат сверху»): в шапке и в тонкой строке
@@ -146,7 +323,7 @@ function resizeStart(e, bid, setRs) {
     const h = head ? 0 : h0 > 0 || Math.abs(dy) > row * 3 ? clampH(Math.max(GRID.minH, (r.height + dy) / row)) : 0;   // вверх до упора — самая низкая, а не «по содержимому»
     const bb = findBlock(hero(), bid);
     if (!bb) return;
-    if (bb.w !== w || bb.h !== h) { change(hh => { const x = findBlock(hh, bid); x.w = w; x.h = h; }); buzz(4); }
+    if (bb.w !== w || bb.h !== h) { change(hh => { const x = findBlock(hh, bid); x.w = w; x.h = h; if (x.y >= 0) x.x = Math.min(x.x, GRID.cols - w); }); buzz(4); }
     setRs(sizeText(findBlock(hero(), bid)));
   };
   const loop = () => {
@@ -176,7 +353,7 @@ function resizeStart(e, bid, setRs) {
 }
 
 // Блок. Режим правки ничего не сдвигает: рамка, ручка и кнопки лежат поверх, размер тот же, что без правки.
-function Block({ b, edit }) {
+function Block({ b, edit, pos, onRows, getLay, first }) {
   const T = BLOCK_TYPES[b.type];
   const secRef = useRef(null);
   const [autoRows, setAutoRows] = useState(0);
@@ -208,10 +385,11 @@ function Block({ b, edit }) {
     const ro = new ResizeObserver(() => { cancelAnimationFrame(raf); raf = requestAnimationFrame(measure); });
     ro.observe(el);
     return () => { cancelAnimationFrame(raf); ro.disconnect(); };
-  }, [fixed, folded, settings().compact]);
+  }, [fixed, folded, settings().compact, first]);   // первая в сетке шапка выше на 10 px (кольцо над краем) — перемерить
   const title = b.title || T.title;
   // места считаются по блокам в сетке: блок внутри шапки в ней не стоит
-  const onDropBlock = (from, to) => change(hh => { const vis = gridBlocks(hh); moveIn(hh.blocks, hh.blocks.indexOf(vis[from]), hh.blocks.indexOf(vis[to])); }, 'Блок перемещён');
+  // порядок поменялся — места свободной расстановки устарели: включишь её, блоки встанут как сейчас
+  const onDropBlock = (from, to) => change(hh => { const vis = gridBlocks(hh); moveIn(hh.blocks, hh.blocks.indexOf(vis[from]), hh.blocks.indexOf(vis[to])); hh.blocks.forEach(x => { delete x.x; delete x.y; }); }, 'Блок перемещён');
   const del = () => change(hh => { hh.blocks = hh.blocks.filter(x => x.id !== b.id); }, isHead ? 'Шапка убрана. Вернуть: «Добавить блок» → «Шапка»' : `Блок «${title}» удалён`);
   const fold = () => { buzz(); change(hh => { const x = findBlock(hh, b.id); x.fold = !x.fold; }); };
   let action = null;
@@ -222,9 +400,10 @@ function Block({ b, edit }) {
   if (b.type === 'note') action = html`<button class="blk-act" aria-label="Изменить заметку" onClick=${() => { primeKeyboard(); openSheet('note-block', { bid: b.id }); }}><${Icon} n="pencil" /></button>`;
   const n = b.items ? b.items.length : 0;
   const rows = fixed ? Math.max(b.h * SUB, autoRows || 0) : autoRows || 12 * SUB;
+  useLayoutEffect(() => { if (onRows) onRows(b.id, rows); }, [rows]);
   return html`
     <div class=${'blk-cell' + (fixed ? ' fixed' : '') + (rs ? ' resizing' : '') + (folded ? ' folded' : '')} data-dg data-bid=${b.id}
-      style=${`grid-column:span ${Math.min(b.w || GRID.cols, GRID.cols)};grid-row:span ${rows}`}>
+      style=${pos ? `grid-column:${pos.x + 1} / span ${pos.w};grid-row:${pos.r + 1} / span ${rows}` : `grid-column:span ${Math.min(b.w || GRID.cols, GRID.cols)};grid-row:span ${rows}`}>
       <section class=${'blk blk-' + b.type + (bare ? ' bare' : '') + tn(b.color)} ref=${secRef}>
         ${bare ? null : html`
         <header class="blk-h">
@@ -248,7 +427,9 @@ function Block({ b, edit }) {
       </section>
       ${edit ? html`
         <div class="blk-tools">
-          <${Grip} onDrop=${onDropBlock} grid=${true} label="Перетащить блок" />
+          ${pos ? html`<button class="grip" aria-label="Перетащить блок" onPointerDown=${e => freeDragStart(e, b.id, getLay)}
+            onClick=${e => e.stopPropagation()} onContextMenu=${e => e.preventDefault()}><${Icon} n="grip-vertical" /></button>` : html`
+          <${Grip} onDrop=${onDropBlock} grid=${true} label="Перетащить блок" />`}
           <button class="icon-btn sm" aria-label="Настроить блок" onClick=${() => openSheet('block-cfg', { bid: b.id })}><${Icon} n="settings" /></button>
           <button class="icon-btn sm danger" aria-label=${isHead ? 'Убрать шапку' : 'Удалить блок'} onClick=${del}><${Icon} n="trash-2" /></button>
         </div>
@@ -308,15 +489,19 @@ function HeadSide({ b }) {
   const vis = gridBlocks(h);
   const i = vis.indexOf(findBlock(h, b.id));
   const next = vis[i + 1];
-  const cur = b.w < GRID.cols && next && next.w <= GRID.cols - b.w ? next.id : '';
+  const free = settings().free && hasPos(b);
+  // в свободной расстановке «рядом» — та же строка, вплотную справа
+  const side = free ? vis.find(x => x !== b && hasPos(x) && x.y === b.y && x.x === b.x + b.w) : null;
+  const cur = free ? (side ? side.id : '') : b.w < GRID.cols && next && next.w <= GRID.cols - b.w ? next.id : '';
   const others = vis.filter(x => x.type !== 'head');
   const pick = id => {
     buzz();
     change(hh => {
       const hd = findBlock(hh, b.id);
-      if (!id) { hd.w = GRID.cols; return; }
+      if (!id) { hd.w = GRID.cols; if (free) hd.x = 0; return; }
       if (hd.w >= GRID.cols) hd.w = 8;
       const x = findBlock(hh, id);
+      if (free) { hd.x = 0; x.x = hd.w; x.y = hd.y; x.w = GRID.cols - hd.w; return; }
       hh.blocks = hh.blocks.filter(z => z !== x);
       hh.blocks.splice(hh.blocks.indexOf(hd) + 1, 0, x);
       x.w = GRID.cols - hd.w;

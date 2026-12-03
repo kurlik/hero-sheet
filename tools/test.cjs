@@ -722,6 +722,110 @@ const check = (name, cond, extra = '') => { all++; if (cond) ok++; console.log(`
     await c2.close();
   }
 
+  // ---- 1.4.0: свободная расстановка — старый герой встаёт как был, блок ставится куда угодно, пустое место остаётся ----
+  {
+    const RECTS = () => [...document.querySelectorAll('.blocks > .blk-cell')].map(c => { const r = c.getBoundingClientRect(); return c.dataset.bid + ':' + Math.round(r.left) + ',' + Math.round(r.top + scrollY) + ',' + Math.round(r.width); }).sort().join(' ');
+    const POS = () => JSON.parse(localStorage.getItem('lh:hero:lay01')).blocks.map(b => [b.id, b.x, b.y]);
+    const seed = async (c, free, theme = 'dark') => c.addInitScript(([h, free, theme]) => {
+      if (localStorage.getItem('lh:index')) return;
+      localStorage.setItem('lh:hero:' + h.id, JSON.stringify(h));
+      localStorage.setItem('lh:index', JSON.stringify({ v: 1, order: [h.id], active: h.id, settings: { theme, scale: 1, free }, backup: 0 }));
+    }, [lay, free, theme]);
+    const before = {};
+    for (const w of [360, 412]) {
+      const c0 = await b.newContext({ viewport: { width: w, height: 900 }, hasTouch: true, isMobile: BROWSER !== 'firefox', serviceWorkers: 'block' });
+      await seed(c0, false);
+      const q0 = await c0.newPage();
+      await q0.goto(BASE); await q0.waitForSelector('.blk-cell'); await q0.waitForTimeout(600);
+      before[w] = await q0.evaluate(RECTS);
+      await c0.close();
+    }
+    const c4 = await b.newContext({ viewport: { width: 360, height: 900 }, hasTouch: true, isMobile: BROWSER !== 'firefox', serviceWorkers: 'block' });
+    await seed(c4, true);
+    const q = await c4.newPage();
+    q.on('pageerror', e => errs.push(e.message));
+    const qt = async sel => { await q.locator(sel).first().click({ timeout: 6000 }); await q.waitForTimeout(300); };
+    await q.goto(BASE); await q.waitForSelector('.blocks.free'); await q.waitForTimeout(900);
+    const pos0 = await q.evaluate(POS);
+    check('свободная: старый герой без мест получает места у всех блоков', pos0.every(([, x, y]) => x >= 0 && y >= 0), JSON.stringify(pos0));
+    check('свободная: раскладка старого героя та же, что была (360)', await q.evaluate(RECTS) === before[360], await q.evaluate(RECTS) + ' / ' + before[360]);
+    check('свободная: блоки не наезжают (360)', (await q.evaluate(GAPS)).every(g => g.gap >= 11), JSON.stringify(await q.evaluate(GAPS)));
+    // перетащить «Золото» (¼) на середину, сильно ниже всех: над ним пустое место, его никто не прижимает
+    await qt('[aria-label^="Правка листа"]');
+    check('свободная: в правке видна сетка колонок', await q.locator('.blocks.free').evaluate(e => getComputedStyle(e).backgroundImage.includes('gradient')));
+    const drag = async (bid, dx, dy) => {
+      const g = q.locator(`.blk-cell[data-bid="${bid}"] .blk-tools .grip`);
+      await g.scrollIntoViewIfNeeded();
+      const gb = await g.boundingBox();
+      const x = gb.x + gb.width / 2, y = gb.y + gb.height / 2;
+      await q.mouse.move(x, y); await q.mouse.down();
+      for (let i = 1; i <= 12; i++) await q.mouse.move(x + dx * i / 12, y + dy * i / 12);
+      const ghost = await q.locator('.free-ghost').count();
+      await q.mouse.up(); await q.waitForTimeout(450);
+      return ghost;
+    };
+    const colW = await q.locator('.blocks').evaluate(e => e.getBoundingClientRect().width / 12);
+    const gd0 = (await q.evaluate(POS)).find(p => p[0] === 'gd');
+    const ghost = await drag('gd', -4 * colW, 0);
+    check('свободная: при перетаскивании видна рамка, куда встанет блок', ghost === 1);
+    const gd1 = (await q.evaluate(POS)).find(p => p[0] === 'gd');
+    const gapsOut = async () => { await qt('.edit-done'); const g = await q.evaluate(GAPS); await qt('[aria-label^="Правка листа"]'); return g; };   // кнопки правки поверх блоков — зазоры меряем без них
+    // над ним «Оружие» (колонки 1–8): блок встаёт под него, а не поверх
+    check('свободная: блок встал в середину строки (колонка 5 из 12), не поверх соседа', gd1[1] === 4 && gd1[2] >= gd0[2] && (await gapsOut()).every(g => g.gap >= 11), JSON.stringify([gd0, gd1]));
+    const low = await q.evaluate(() => Math.max(...[...document.querySelectorAll('.blocks > .blk-cell')].map(c => c.getBoundingClientRect().bottom + scrollY)));
+    const ntY = await q.locator('.blk-cell[data-bid="nt"]').evaluate(c => c.getBoundingClientRect().top + scrollY);
+    await drag('nt', 0, low - ntY + 120);
+    const after = await q.evaluate(() => { const cells = [...document.querySelectorAll('.blocks > .blk-cell')].map(c => ({ id: c.dataset.bid, r: c.getBoundingClientRect() })); const n = cells.find(c => c.id === 'nt'); const above = Math.max(...cells.filter(c => c.id !== 'nt').map(c => c.r.bottom)); return Math.round(n.r.top - above); });
+    check('свободная: под всеми блоками можно оставить пустое место (заметка ниже на 100+ px)', after >= 100, after + ' px');
+    await qt('.edit-done');
+    await q.reload(); await q.waitForSelector('.blocks.free'); await q.waitForTimeout(700);
+    const after2 = await q.evaluate(() => { const cells = [...document.querySelectorAll('.blocks > .blk-cell')].map(c => ({ id: c.dataset.bid, r: c.getBoundingClientRect() })); const n = cells.find(c => c.id === 'nt'); const above = Math.max(...cells.filter(c => c.id !== 'nt').map(c => c.r.bottom)); return Math.round(n.r.top - above); });
+    check('свободная: после перезагрузки пустое место осталось', Math.abs(after2 - after) <= 1, after + ' → ' + after2);
+    // бросить блок на соседа: сосед уезжает вниз, никто не перекрывается
+    await qt('[aria-label^="Правка листа"]');
+    await q.setViewportSize({ width: 360, height: 1700 }); await q.evaluate(() => scrollTo(0, 0)); await q.waitForTimeout(300);
+    const g1Y = await q.locator('.blk-cell[data-bid="g1"]').evaluate(c => c.getBoundingClientRect().top);
+    const s2Y = await q.locator('.blk-cell[data-bid="s2"]').evaluate(c => c.getBoundingClientRect().top);
+    const g1y0 = (await q.evaluate(POS)).find(p => p[0] === 'g1')[2];
+    await drag('s2', 0, g1Y - s2Y + 10);
+    const gaps2 = await gapsOut();
+    const ps = await q.evaluate(POS), s2p = ps.find(p => p[0] === 's2'), g1p = ps.find(p => p[0] === 'g1');
+    check('свободная: блок, брошенный на соседа, встаёт на его место, сосед уезжает вниз', s2p[2] === g1y0 && g1p[2] > g1y0 && gaps2.every(g => g.gap >= 11), JSON.stringify([s2p, g1p, gaps2.filter(g => g.gap < 11)]));
+    // наверх, выше шапки: шапка уезжает вниз, её кольцо не залезает на блок над ней
+    await drag('cd', 0, -3000);
+    const gaps4 = await gapsOut();
+    check('свободная: блок над шапкой — зазоры ровные, без наложений', (await q.evaluate(POS)).find(p => p[0] === 'cd')[2] === 0 && gaps4.every(g => g.gap >= 12.5), JSON.stringify(gaps4.filter(g => g.gap < 12.5)));
+    await q.setViewportSize({ width: 360, height: 900 }); await q.waitForTimeout(300);
+    await qt('.edit-done');
+    // блок вырос (длинная заметка): нижние уезжают, не накрываются
+    await q.evaluate(() => { const h = JSON.parse(localStorage.getItem('lh:hero:lay01')); h.blocks.find(b => b.id === 'tr').items.push({ id: 't9', name: 'Ки', kind: 'bar', cur: 3, max: 5, color: 'blue' }, { id: 't8', name: 'Вдохновение', kind: 'bar', cur: 1, max: 1, color: 'gold' }); localStorage.setItem('lh:hero:lay01', JSON.stringify(h)); });
+    await q.reload(); await q.waitForSelector('.blocks.free'); await q.waitForTimeout(700);
+    const gaps3 = await q.evaluate(GAPS);
+    check('свободная: выросший блок сдвигает нижних, наложений нет', gaps3.length > 5 && gaps3.every(g => g.gap >= 11), JSON.stringify(gaps3.filter(g => g.gap < 11)));
+    // другие ширины и горизонталь: те же места, без наложений и без выхода за край
+    for (const [w, hh] of [[390, 844], [412, 915], [844, 390], [1280, 800]]) {
+      await q.setViewportSize({ width: w, height: hh }); await q.waitForTimeout(600);
+      const gp = await q.evaluate(GAPS);
+      const wide = await q.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      check(`свободная, ${w}×${hh}: без наложений и без прокрутки вбок`, gp.every(g => g.gap >= 11) && wide <= 1, JSON.stringify(gp.filter(g => g.gap < 11)) + ' вбок ' + wide);
+    }
+    await q.setViewportSize({ width: 360, height: 900 }); await q.waitForTimeout(400);
+    // выключить: блоки встают по порядку, как стояли (сверху вниз); места помнятся — включил, всё как было
+    const posOn = JSON.stringify(await q.evaluate(POS));
+    await qt('[aria-label^="Меню"]');
+    await qt('.sheet .toggle-row:has-text("Свободная расстановка")');
+    await q.keyboard.press('Escape'); await q.waitForTimeout(400);
+    const order = await q.evaluate(() => JSON.parse(localStorage.getItem('lh:hero:lay01')).blocks.map(b => b.id).join());
+    const want = JSON.parse(posOn).map((p, i) => [p, i]).sort((a, c) => a[0][2] * 16 + a[0][1] - (c[0][2] * 16 + c[0][1]) || a[1] - c[1]).map(a => a[0][0]).join();
+    check('свободная выключена: обычная сетка, порядок блоков — как стояли', await q.locator('.blocks.free').count() === 0 && order === want, order + ' / ' + want);
+    await qt('[aria-label^="Меню"]');
+    await qt('.sheet .toggle-row:has-text("Свободная расстановка")');
+    await q.keyboard.press('Escape'); await q.waitForTimeout(600);
+    const posBack = (await q.evaluate(POS)).slice().sort().map(String).join(' ');
+    check('свободная включена снова: блоки на прежних местах', posBack === JSON.parse(posOn).slice().sort().map(String).join(' '), posBack + ' / ' + posOn);
+    await c4.close();
+  }
+
   // ---- 1.3.0: палитра — цвет у блока, плитки, метки, группы, вкладки; текст читается в обеих темах ----
   {
     const c3 = await b.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: BROWSER !== 'firefox', serviceWorkers: 'block' });
