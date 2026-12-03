@@ -197,8 +197,8 @@ function SkillSheet({ kind = 'skills', gid, iid, isNew, depth }) {
   where.current.gid = g0;
   const it = h && findI(h, kind, g0, iid);
   const nameRef = useRef(null);
-  const plusRef = useRef(null);   // навык обычно модификатор: пустое значение шагает как «+1»
-  if (it && plusRef.current === null) plusRef.current = it.value.trim() ? hasPlus(it.value) : true;
+  const plusRef = useRef(null);   // «+» у значения: помним, каким оно было, пока шагаем через ноль
+  if (it && plusRef.current === null) plusRef.current = hasPlus(it.value);
   useAutoFocus(nameRef, !!isNew);
   if (!it) return html`<${Frame} title="Навык" depth=${depth}><${Empty} title="Уже удалено" /><//>`;
   const set = (k, v) => change(hh => { findI(hh, kind, g0, iid)[k] = v; });

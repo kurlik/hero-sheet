@@ -375,19 +375,17 @@ function addStat(bid) {
   openSheet('stat', { bid, sid: s.id, isNew: true });
 }
 // Подписи плиток без «…»: не влезла — шрифт мельче, потом «коротко» (если задано), потом в две строки
-// Подпись плитки целиком: мельче → своё короткое → несколько слов в две строки → одно длинное слово ещё мельче
+// Подпись плитки целиком: чуть мельче → своё «коротко» (если задано) → в две строки с переносом
 function fitLabels(root) {
   if (!root) return;
   root.querySelectorAll('.tile-l').forEach(el => {
-    el.classList.remove('fit', 'fit2', 'use-short', 'wrap');
+    el.classList.remove('fit', 'use-short', 'wrap');
     const over = () => el.scrollWidth > el.clientWidth + 1;
     if (!over()) return;
     el.classList.add('fit');
     if (!over()) return;
-    if (el.querySelector('.l-short')) { el.classList.add('use-short'); return; }
-    const full = el.querySelector('.l-full');
-    el.classList.add(/\s/.test(((full || el).textContent || '').trim()) ? 'wrap' : 'fit2');
-    if (over()) el.classList.add('fit2');   // в двух строках одно из слов всё равно длинное
+    if (el.querySelector('.l-short')) { el.classList.remove('fit'); el.classList.add('use-short'); if (over()) el.classList.add('fit'); return; }
+    el.classList.add('wrap');
   });
 }
 export function StatsBody({ b, edit }) {

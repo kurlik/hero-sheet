@@ -60,7 +60,7 @@ const check = (name, cond, extra = '') => { all++; if (cond) ok++; console.log(`
   await wait();
   check('степпер: 10 → 12', await p.locator('.step-in').inputValue() === '12');
   await tap('.chip:has-text("по D&D")');
-  check('подсказка D&D подставила +1', (await p.locator('.inp-row:has(.chip) .inp').inputValue()) === '+1');
+  check('подсказка D&D подставила +1', (await p.locator('.sheet-b .inp-row').nth(1).locator('.inp').inputValue()) === '+1');
   await done();
   check('плитка: СИЛА 12 +1 (D&D — пометка)', (await txt('.tile')).replace(/\s/g, '') === 'Сила12+1', await txt('.tile'));
   await tap('.tile');
@@ -287,12 +287,16 @@ const check = (name, cond, extra = '') => { all++; if (cond) ok++; console.log(`
   check('«Отменить» вернул плитку', await count('.tile') === 1);
   const blkTitles = () => p.locator('.blk .blk-tb').allTextContents();
   const t0 = await blkTitles();
+  // тащим «Шкалы» (3-й блок) так, чтобы их середина встала на середину «Характеристик» (2-й, после шапки)
   const g = p.locator('.blk-cell').nth(2).locator('.blk-tools .grip');
+  await g.scrollIntoViewIfNeeded();
   const gb = await g.boundingBox();
+  const tb = await p.locator('.blk-cell').nth(2).boundingBox();
   const fb = await p.locator('.blk-cell').nth(1).boundingBox();
+  const dy = (fb.y + fb.height / 2) - (tb.y + tb.height / 2);
   await p.mouse.move(gb.x + gb.width / 2, gb.y + gb.height / 2);
   await p.mouse.down();
-  for (let i = 1; i <= 12; i++) await p.mouse.move(gb.x + gb.width / 2, gb.y + (fb.y + fb.height / 2 - gb.y) * i / 12);
+  for (let i = 1; i <= 12; i++) await p.mouse.move(gb.x + gb.width / 2, gb.y + gb.height / 2 + dy * i / 12);
   await wait(250);
   const moved = await p.locator('.blk-cell').nth(1).evaluate(c => c.style.transform);
   check('при перетаскивании сосед отъезжает', /translate/.test(moved), moved || 'нет сдвига');
@@ -300,6 +304,7 @@ const check = (name, cond, extra = '') => { all++; if (cond) ok++; console.log(`
   await wait(400);
   const t1 = await blkTitles();
   check('перетаскивание блока вверх', t1[0] === t0[1] && t1[1] === t0[0], t0.join(' | ') + ' → ' + t1.join(' | '));
+  check('шапка осталась первой', await p.locator('.blk-cell').first().locator('.blk-head').count() === 1);
   // ---- блоки-виджеты: уголок ----
   const cell0 = p.locator('.blk-cell:has(.blk-stats)').first();
   const span = async () => cell0.evaluate(c => getComputedStyle(c).gridColumnStart + " " + getComputedStyle(c).gridRowStart + (c.classList.contains('fixed') ? ' fixed' : ''));

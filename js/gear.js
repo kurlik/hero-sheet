@@ -60,7 +60,7 @@ export function GearBody({ b, edit }) {
             const v = slotValue(h, s);
             return html`
             <div class="tile-cell" data-dg key=${s.id}>
-              <button class=${'tile gear-tile' + (v ? '' : ' empty')} onClick=${() => open(s)} aria-label=${`${s.name || 'Слот'}: ${v || 'пусто'}`}>
+              <button class=${'tile gear-tile' + (v ? '' : ' unset')} onClick=${() => open(s)} aria-label=${`${s.name || 'Слот'}: ${v || 'пусто'}`}>
                 <span class="tile-l">${s.name || 'Слот'}</span>
                 <span class="gt-v">${v || 'пусто'}</span>
                 ${s.sub ? html`<span class="tile-s">${s.sub}</span>` : null}
@@ -80,7 +80,7 @@ export function GearBody({ b, edit }) {
           <div class="row gear-row" data-dg key=${s.id}>
             <button class="row-main" onClick=${() => open(s)} aria-label=${`${s.name || 'Слот'}: ${v || 'пусто'}`}>
               <span class="gear-k">${s.name || 'Слот'}</span>
-              <span class=${'gear-v' + (v ? '' : ' empty')}>${s.ref && bagItem(h, s.ref) ? html`<${Icon} n="backpack" cls="gear-ref" />` : null}${v || 'пусто'}</span>
+              <span class=${'gear-v' + (v ? '' : ' unset')}>${s.ref && bagItem(h, s.ref) ? html`<${Icon} n="backpack" cls="gear-ref" />` : null}${v || 'пусто'}</span>
               ${s.sub ? html`<span class="gear-s">${s.sub}</span>` : null}
             </button>
             ${edit ? html`<div class="tile-edit row-edit"><${Grip} onDrop=${onDrop} /><button class="icon-btn danger sm" aria-label="Удалить слот" onClick=${() => rm(s)}><${Icon} n="x" /></button></div>` : null}
