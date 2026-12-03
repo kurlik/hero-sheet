@@ -32,8 +32,8 @@ export const BLOCK_TYPES = {
 };
 
 // Сетка экрана «Герой»: 12 колонок, ряд 0,5rem. w — ширина в колонках, h — высота в рядах (0 — по содержимому).
-// В CSS ряд мельче (0,25rem, sub = 2 на ряд): зазор между блоками ровный, без добавки до 7 px от округления (1.2.0).
-export const GRID = { cols: 12, minW: 3, minH: 8, maxH: 400, sub: 2 };   // самый узкий блок — ¼
+// В CSS ряд мельче (0,125rem, sub = 4 на ряд): зазор между блоками ровный, разброс от округления не больше 2 px (1.2.1).
+export const GRID = { cols: 12, minW: 3, minH: 8, maxH: 400, sub: 4 };   // самый узкий блок — ¼
 export const clampW = w => Math.min(GRID.cols, Math.max(GRID.minW, Math.round(w) || GRID.cols));
 // Вид блока: «авто» меняется от размера, остальное — закреплено вручную
 export const BLOCK_VIEWS = {
