@@ -171,7 +171,7 @@ function initSwipe() {
 }
 initSwipe();
 
-// цвет вкладки (1.3.0): ☰ → «Вкладки» → касание значка
+// цвет вкладки (1.3.0): ☰ → «Настройки» → «Вкладки» → касание значка
 const tabTone = k => { const h = hero(); return tn(h && h.tabs.colors && h.tabs.colors[k]); };
 function TabBar({ tabs }) {
   return html`
@@ -229,7 +229,7 @@ function Welcome() {
           <button class="btn primary big" onClick=${newHeroFlow}><${Icon} n="user-plus" /> Создать героя</button>
           <button class="btn big" onClick=${pickHeroFile}><${Icon} n="upload" /> Открыть файл героя</button>
         </div>
-        <p class="welcome-note">Данные хранятся только на этом устройстве.${S.ui.standalone ? '' : ' Чтобы браузер их не стёр, установи лист на главный экран: ☰ → «Установить на телефон».'}</p>
+        <p class="welcome-note">Данные хранятся только на этом устройстве.${S.ui.standalone ? '' : ' Чтобы браузер их не стёр, установи лист на главный экран: ☰ → «Настройки» → «Установить на телефон».'}</p>
       </div>
     </div>`;
 }
