@@ -6,8 +6,8 @@ const K_INDEX = 'lh:index';
 const K_HERO = 'lh:hero:';
 const FILE_APP = 'hero-sheet';
 
-// undoBar — ↶ ↷ в верхней строке; dense — плотная укладка блоков; compact — плотнее отступы; kpPlus — «+» на цифровой панели
-const DEFAULT_SETTINGS = { theme: 'dark', scale: 1, wake: false, vib: true, undoBar: false, dense: false, compact: false, kpPlus: false };
+// undoBar — ↶ ↷ в верхней строке; dense — плотная укладка блоков; compact — плотнее отступы; kpPlus — «+» на цифровой панели; free — свободная расстановка (1.4.0)
+const DEFAULT_SETTINGS = { theme: 'dark', scale: 1, wake: false, vib: true, undoBar: false, dense: false, compact: false, kpPlus: false, free: false };
 
 export const S = {
   index: { v: 1, order: [], active: null, settings: { ...DEFAULT_SETTINGS }, backup: 0, persist: null },
@@ -228,6 +228,27 @@ function journal(h, a, b) {
   if (log.length > 300) log.splice(0, log.length - 300);
 }
 
+// Свободная расстановка: выключая, ставим блоки по порядку так, как они стояли (сверху вниз, слева направо);
+// x и y остаются — включишь снова, всё встанет как было
+export function setFree(v) {
+  if (!v) for (const h of Object.values(S.heroes)) {
+    if (!h || !h.blocks.some(b => b.y >= 0)) continue;
+    const key = b => (b.y >= 0 ? b.y * 16 + b.x : Infinity);
+    const was = h.blocks.map(b => b.id).join();
+    h.blocks = h.blocks.map((b, i) => [b, i]).sort((a, c) => key(a[0]) - key(c[0]) || a[1] - c[1]).map(a => a[0]);
+    if (h.blocks.map(b => b.id).join() !== was) { dirty.add(h.id); scheduleSave(); }
+  }
+  setSetting('free', !!v);
+}
+// Правка без шага отмены: свободная расстановка запоминает, где блоки стоят сейчас
+export function quiet(fn) {
+  const h = hero();
+  if (!h) return;
+  fn(h);
+  dirty.add(h.id);
+  scheduleSave();
+  emit();
+}
 export function setSetting(k, v) { S.index.settings[k] = v; touchIndex(); window.dispatchEvent(new Event('lh-settings')); }
 export function setTab(t) { S.ui.tab = t; S.index.tab = t; touchIndex(); }
 

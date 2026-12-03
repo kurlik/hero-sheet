@@ -33,7 +33,7 @@ export const BLOCK_TYPES = {
 
 // Сетка экрана «Герой»: 12 колонок, ряд 0,5rem. w — ширина в колонках, h — высота в рядах (0 — по содержимому).
 // В CSS ряд мельче (0,125rem, sub = 4 на ряд): зазор между блоками ровный, разброс от округления не больше 2 px (1.2.1).
-export const GRID = { cols: 12, minW: 3, minH: 8, maxH: 400, sub: 4 };   // самый узкий блок — ¼
+export const GRID = { cols: 12, minW: 3, minH: 8, maxH: 400, sub: 4, maxY: 20000 };   // maxY — самая нижняя строка свободной расстановки (ряды по 0,125rem)   // самый узкий блок — ¼
 export const clampW = w => Math.min(GRID.cols, Math.max(GRID.minW, Math.round(w) || GRID.cols));
 // Вид блока: «авто» меняется от размера, остальное — закреплено вручную
 export const BLOCK_VIEWS = {
@@ -134,6 +134,11 @@ export function normalizeHero(h) {
   out.blocks = arr(h.blocks).filter(b => b && BLOCK_TYPES[b.type]).filter(b => (b.type === 'head' ? !head && (head = true) : true)).map(b => {
     const o = { id: id(b.id), type: b.type, title: str(b.title, 60), w: clampW(num(b.w, GRID.cols)), h: b.type === 'head' ? 0 : clampH(num(b.h, 0)),
       view: (BLOCK_VIEWS[b.type] || []).some(([v]) => v === b.view) ? b.view : 'auto', bare: b.type === 'head' || !!b.bare, fold: !!b.fold, color: col(b.color) };
+    // свободная расстановка (1.4.0): колонка x (0…11) и строка y в рядах CSS по 0,125rem; нет — блок ставится сам
+    if (b.y !== undefined && b.y !== null && Number.isFinite(Number(b.y)) && Number(b.y) >= 0) {
+      o.x = Math.max(0, Math.min(GRID.cols - o.w, num(b.x, 0)));
+      o.y = Math.min(GRID.maxY, num(b.y, 0));
+    }
     if (b.type === 'note') o.text = str(b.text, 20000);
     if (b.type === 'head') o.inner = typeof b.inner === 'string' ? b.inner : '';
     if (b.type === 'stats') o.items = arr(b.items).map(s => ({ id: id(s.id), name: str(s.name, 40), short: str(s.short, 12), value: str(s.value, 20), sub: str(s.sub, 20), plus: s.plus !== false, note: str(s.note, 4000), color: col(s.color) }));

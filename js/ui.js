@@ -276,7 +276,7 @@ export function Empty({ icon, title, text, children }) {
 
 // ---------- перетаскивание ----------
 // Ручка с onPointerDown=${e => dragStart(e, (from, to) => …)}; строки списка помечены data-dg.
-function scrollParent(el) {
+export function scrollParent(el) {
   for (let p = el.parentElement; p; p = p.parentElement) {
     const st = getComputedStyle(p);
     if (/(auto|scroll)/.test(st.overflowY) && p.scrollHeight > p.clientHeight + 1) return p;

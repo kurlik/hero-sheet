@@ -192,8 +192,8 @@ html.wide, html.wide body { height: 100%; overflow: hidden; }
 .hero-head .pt-wrap { grid-area: pt; align-self: start; }
 /* 1.2.1: кольцо портрета (5 px) и кружок уровня входят в высоту шапки — снизу тот же зазор, что у всех блоков.
    Снизу — полем портрета: если текст ниже портрета, лишнего места нет. Сверху у первого блока кольцо по-прежнему над краем. */
-.blk-head { padding-top: 5px; }
-.blocks > .blk-cell:first-child > .blk-head { margin-top: -5px; }
+.blk-head, .blk.bare.blk-head { padding-top: 5px; }   /* 1.4.0: у шапки не первой (свободная расстановка) кольцо не залезает на блок сверху */
+.blocks > .blk-cell:first-child > .blk-head { margin-top: -10px; }   /* поле 5 px сверху и ещё 5 px: кольцо над краем, как было */
 .hero-head .pt-wrap { margin-bottom: 6px; }   /* высокий текст (метки состояний) — портрет у верха, а не посередине */
 .hh-main { grid-area: main; align-self: center; min-width: 0; }
 .hh-main > * { position: relative; z-index: 1; }   /* и в узкой шапке (display: contents) кнопки выше подложки профиля */
@@ -851,6 +851,10 @@ html.kb-open .sheet-f { padding-bottom: 10px; }
 .hero-head.compact .hero-sub { margin-top: 2px; font-size: .8125rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .hero-head.compact .pt-lvl { min-width: 1.375rem; height: 1.375rem; right: -6px; bottom: -4px; padding: 0 .3125rem; font-size: .75rem; }
 .blocks.dense { grid-auto-flow: row dense; }
+/* 1.4.0 свободная расстановка: место задаёт JS (grid-column / grid-row от строки), пустые ряды остаются */
+html.editing .blocks.free { padding-bottom: 6rem; background-image: linear-gradient(90deg, var(--line-2) 1px, transparent 1px); background-size: calc(100% / 12) 100%; }
+.free-ghost { margin: 0 6px .875rem; border: 2px dashed var(--gold); border-radius: var(--r); background: var(--gold-soft); pointer-events: none; }
+html.compact .free-ghost { margin-bottom: .5rem; }
 html.compact .blk-cell { --pad-b: .5rem; }
 html.compact .blk-h { min-height: 30px; margin-bottom: 6px; }
 html.compact .blk-tb { min-height: 30px; }
