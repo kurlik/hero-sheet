@@ -60,4 +60,4 @@ node tools/shots.cjs                 # снимки 360/390/412/768/1280 в дв
 
 Превью одним файлом (всё внутри): `ESBUILD=<путь к esbuild> python3 tools/preview.py out.html`.
 
-Шрифты Inter, Cormorant Garamond и Spectral SC (OFL), значки Lucide (ISC), Preact и htm (MIT).
+Шрифты Inter, Cormorant Garamond и Alegreya SC (OFL), значки Lucide (ISC), Preact и htm (MIT).
