@@ -6,7 +6,7 @@ import { HeroPane, Portrait, topTracks, BarBtns, UndoBtns, condLabel } from './h
 import { SkillsPane, BagPane, NotesPane, ListPane } from './lists.js';
 import { newHeroFlow, pickHeroFile } from './menu.js';
 import { Glance } from './extras.js';
-import { heroTabs, headBlock, headInner } from './model.js';
+import { heroTabs, headBlock, headInner, tn } from './model.js';
 
 const PANES = { hero: HeroPane, skills: SkillsPane, bag: BagPane, notes: NotesPane };
 // Содержимое вкладки (свой список — один компонент с kind, чтобы поле поиска не пересоздавалось)
@@ -171,11 +171,13 @@ function initSwipe() {
 }
 initSwipe();
 
+// цвет вкладки (1.3.0): ☰ → «Вкладки» → касание значка
+const tabTone = k => { const h = hero(); return tn(h && h.tabs.colors && h.tabs.colors[k]); };
 function TabBar({ tabs }) {
   return html`
     <nav class=${'tabbar' + (tabs.length > 4 ? ' many' : '')} aria-label="Разделы">
       ${tabs.map(([k, l, ic]) => html`
-        <button key=${k} class=${'tab' + (S.ui.tab === k ? ' on' : '')} aria-current=${S.ui.tab === k ? 'page' : null} onClick=${() => goTab(k)}>
+        <button key=${k} class=${'tab' + (S.ui.tab === k ? ' on' : '') + tabTone(k)} aria-current=${S.ui.tab === k ? 'page' : null} onClick=${() => goTab(k)}>
           <${Icon} n=${ic} /><span>${l}</span>
         </button>`)}
     </nav>`;
@@ -185,7 +187,7 @@ function SideTabs({ tabs }) {
   return html`
     <div class="side-tabs" role="tablist">
       ${tabs.map(([k, l, ic]) => html`
-        <button key=${k} role="tab" aria-selected=${S.ui.tab === k ? 'true' : 'false'} class=${S.ui.tab === k ? 'on' : ''} onClick=${() => { buzz(6); setTab(k); }}>
+        <button key=${k} role="tab" aria-selected=${S.ui.tab === k ? 'true' : 'false'} class=${(S.ui.tab === k ? 'on' : '') + tabTone(k)} onClick=${() => { buzz(6); setTab(k); }}>
           <${Icon} n=${ic} />${l}</button>`)}
     </div>`;
 }

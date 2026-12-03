@@ -1,8 +1,8 @@
 // Возможности по желанию: свои вкладки, лист текстом, экран «За столом», вставка списком, герой по образцу, кадр фото.
 import { html, useState, useRef, useEffect, useMemo } from './vendor/preact-htm.js';
 import { S, hero, change, openSheet, pushPage, backPage, closeSheet, buzz, toast, emit, addHero, switchHero } from './store.js';
-import { Icon, Frame, Field, AutoText, Segmented, Empty, Grip, moveIn, registerSheet, primeKeyboard, useAutoFocus } from './ui.js';
-import { uid, newList, newGroup, newSkill, newItem, newStat, newSlot, heroTabs, BASE_TABS, statView, pretty, normalizeHero, TRACK_KINDS, plural, BLOCK_TYPES } from './model.js';
+import { Icon, Frame, Field, AutoText, Segmented, Empty, Grip, ColorPick, moveIn, registerSheet, primeKeyboard, useAutoFocus } from './ui.js';
+import { uid, newList, newGroup, newSkill, newItem, newStat, newSlot, heroTabs, BASE_TABS, statView, pretty, normalizeHero, TRACK_KINDS, plural, BLOCK_TYPES, tn } from './model.js';
 import { TracksBody, CondsBody, StatsBody, subtitle } from './hero.js';
 
 // ---------- вкладки: порядок, названия, скрыть, свои списки ----------
@@ -28,6 +28,7 @@ function TabsSheet({ depth }) {
     if (S.ui.tab === k) S.ui.tab = 'hero';
   }, 'Вкладка удалена');
   const setIcon = (k, ic) => change(hh => { const l = hh.lists.find(x => 'x:' + x.id === k); if (l) l.icon = ic; });
+  const setColor = (k, v) => change(hh => { if (!hh.tabs.colors) hh.tabs.colors = {}; if (v) hh.tabs.colors[k] = v; else delete hh.tabs.colors[k]; });
   const add = () => {
     const n = name.trim();
     if (!n) return;
@@ -43,15 +44,16 @@ function TabsSheet({ depth }) {
         ${tabs.map(([k, l, ic]) => html`
           <div class=${'tab-row' + (hidden.has(k) ? ' off' : '')} data-dg key=${k}>
             <${Grip} onDrop=${onDrop} label="Перетащить вкладку" />
-            ${k.startsWith('x:') ? html`<button class=${'tab-ic' + (pick === k ? ' on' : '')} aria-label="Сменить значок" aria-expanded=${pick === k ? 'true' : 'false'}
-              onClick=${() => setPick(pick === k ? '' : k)}><${Icon} n=${ic} /></button>` : html`<span class="tab-ic"><${Icon} n=${ic} /></span>`}
+            <button class=${'tab-ic' + (pick === k ? ' on' : '') + tn(h.tabs.colors[k])} aria-label=${k.startsWith('x:') ? 'Значок и цвет вкладки' : 'Цвет вкладки'} aria-expanded=${pick === k ? 'true' : 'false'}
+              onClick=${() => setPick(pick === k ? '' : k)}><${Icon} n=${ic} /></button>
             <input class="inp" value=${k.startsWith('x:') ? l : (h.tabs.names[k] || '')} placeholder=${base[k] || 'Список'} maxLength="30" aria-label=${'Название вкладки ' + l}
               onInput=${e => rename(k, e.currentTarget.value)} />
             ${k === 'hero' ? html`<span class="tab-lock" title="Главная вкладка всегда видна"><${Icon} n="lock" /></span>` : html`
               <button class="icon-btn sm" aria-label=${hidden.has(k) ? 'Показать вкладку' : 'Скрыть вкладку'} aria-pressed=${hidden.has(k) ? 'false' : 'true'} onClick=${() => toggle(k)}><${Icon} n=${hidden.has(k) ? 'eye-off' : 'eye'} /></button>`}
             ${k.startsWith('x:') ? html`<button class="icon-btn sm danger" aria-label=${'Удалить вкладку ' + l} onClick=${() => del(k)}><${Icon} n="trash-2" /></button>` : null}
-            ${pick === k ? html`<div class="chips icon-chips">${LIST_ICONS.map(x => html`
-              <button key=${x} class=${'chip chip-ic' + (x === ic ? ' on' : '')} aria-label=${'Значок ' + x} aria-pressed=${x === ic ? 'true' : 'false'} onClick=${() => { buzz(); setIcon(k, x); setPick(''); }}><${Icon} n=${x} /></button>`)}</div>` : null}
+            ${pick === k && k.startsWith('x:') ? html`<div class="chips icon-chips">${LIST_ICONS.map(x => html`
+              <button key=${x} class=${'chip chip-ic' + (x === ic ? ' on' : '')} aria-label=${'Значок ' + x} aria-pressed=${x === ic ? 'true' : 'false'} onClick=${() => { buzz(); setIcon(k, x); }}><${Icon} n=${x} /></button>`)}</div>` : null}
+            ${pick === k ? html`<div class="tab-color"><${ColorPick} label="Цвет вкладки" value=${h.tabs.colors[k] || ''} onChange=${v => setColor(k, v)} /></div>` : null}
           </div>`)}
       </div>
       ${shown > 5 ? html`<p class="field-note">На телефоне внизу помещается 5 вкладок с подписями, дальше подписи станут мельче.</p>` : null}
@@ -264,7 +266,7 @@ export function heroFromTemplate(src) {
   const ids = {};
   h.lists.forEach(l => { const old = 'x:' + l.id; l.id = uid(); ids[old] = 'x:' + l.id; clearGroups(l.groups); });
   const mapK = k => ids[k] || k;
-  h.tabs = { order: h.tabs.order.map(mapK), hidden: h.tabs.hidden.map(mapK), names: Object.fromEntries(Object.entries(h.tabs.names).map(([k, v]) => [mapK(k), v])) };
+  h.tabs = { order: h.tabs.order.map(mapK), hidden: h.tabs.hidden.map(mapK), names: Object.fromEntries(Object.entries(h.tabs.names).map(([k, v]) => [mapK(k), v])), colors: Object.fromEntries(Object.entries(h.tabs.colors || {}).map(([k, v]) => [mapK(k), v])) };
   h.bag.money.forEach(m => { m.id = uid(); m.value = 0; });
   h.bag.groups.forEach(g => { g.id = uid(); g.items = []; });
   h.notes = [];

@@ -2,12 +2,12 @@
 import { html, useState, useRef, useEffect, useLayoutEffect, useMemo } from './vendor/preact-htm.js';
 import { S, hero, change, openSheet, pushPage, backPage, closeSheet, buzz, toast, snapshot, offerUndo, settings, whenClosed, toggleEdit, backupStale, undo, redo, undoInfo } from './store.js';
 import {
-  Icon, Frame, Field, AutoText, Segmented, Stepper, HoldBtn, Keypad, Empty, Grip, Toggle, moveIn, registerSheet, primeKeyboard, useAutoFocus,
+  Icon, Frame, Field, AutoText, Segmented, Stepper, HoldBtn, Keypad, Empty, Grip, Toggle, ColorPick, moveIn, registerSheet, primeKeyboard, useAutoFocus,
   remPx, useWidth, tileCols,
 } from './ui.js';
 import {
-  uid, BLOCK_TYPES, TRACK_KINDS, COLORS, newBlock, newTrack, newStat, stepValue, hasPlus, nextPlus, pretty, dndMod, hasNumber, applyTrack,
-  RACES, CLASSES, portraitSrc, portraitUrl, GRID, clampW, clampH, levelField, statView, BLOCK_VIEWS, headBlock, headInner,
+  uid, BLOCK_TYPES, TRACK_KINDS, newBlock, newTrack, newStat, stepValue, hasPlus, nextPlus, pretty, dndMod, hasNumber, applyTrack,
+  RACES, CLASSES, portraitSrc, portraitUrl, GRID, clampW, clampH, levelField, statView, BLOCK_VIEWS, headBlock, headInner, tn,
 } from './model.js';
 import { GearBody, addSlot } from './gear.js';
 import { nameIdeas, NAME_STYLES, guessStyle, guessSex } from './names.js';
@@ -225,7 +225,7 @@ function Block({ b, edit }) {
   return html`
     <div class=${'blk-cell' + (fixed ? ' fixed' : '') + (rs ? ' resizing' : '') + (folded ? ' folded' : '')} data-dg data-bid=${b.id}
       style=${`grid-column:span ${Math.min(b.w || GRID.cols, GRID.cols)};grid-row:span ${rows}`}>
-      <section class=${'blk blk-' + b.type + (bare ? ' bare' : '')} ref=${secRef}>
+      <section class=${'blk blk-' + b.type + (bare ? ' bare' : '') + tn(b.color)} ref=${secRef}>
         ${bare ? null : html`
         <header class="blk-h">
           <h3 class="blk-t">
@@ -287,6 +287,8 @@ function BlockCfg({ bid, focus, depth }) {
           <${Segmented} cls="seg-view" value=${b.view} options=${views} onChange=${v => set('view', v)} />
           <p class="field-note">${b.view === 'auto' ? 'Сам меняется от размера: в широком блоке подробно, в узком компактно.' : 'Закреплён и не меняется от размера блока.'}</p>
         </div>` : null}
+      <${ColorPick} label=${isHead ? 'Цвет шапки' : 'Цвет блока'} value=${b.color} onChange=${v => set('color', v)}
+        hint=${isHead ? 'Кольцо портрета и кружок уровня.' : 'Заголовок и карточки блока. У плитки, метки или слота может быть свой цвет.'} />
       ${isHead ? html`<${HeadSide} b=${b} /><${HeadInside} b=${b} />` : html`
         <div class="field"><span class="field-l">Высота</span>
           <${Segmented} value=${b.h > 0 ? 'fixed' : 'auto'} options=${[['auto', 'По содержимому'], ['fixed', 'Своя']]}
@@ -454,7 +456,7 @@ export function StatsBody({ b, edit }) {
           const sv = statView(s);
           return html`
           <div class="srow-cell" data-dg key=${s.id}>
-            <button class="srow" onClick=${() => openSheet('stat', { bid: b.id, sid: s.id })}>
+            <button class=${'srow' + tn(s.color)} onClick=${() => openSheet('stat', { bid: b.id, sid: s.id })}>
               <span class="srow-n">${(w < remPx() * 8 && s.short) || (w < remPx() * 5.5 && s.name.length > 3 ? s.name.slice(0, 3) : s.name) || 'Без названия'}</span>
               <span class="srow-v">${sv.big}${sv.small ? html`<small class="srow-p">${sv.sum ? sv.small : ' ' + sv.small}</small>` : null}</span>
             </button>
@@ -469,7 +471,7 @@ export function StatsBody({ b, edit }) {
           const name = s.name || 'Без названия';
           return html`
           <div class="tile-cell" data-dg key=${s.id}>
-            <button class="tile" onClick=${() => openSheet('stat', { bid: b.id, sid: s.id })} aria-label=${name + ': ' + v}>
+            <button class=${'tile' + tn(s.color)} onClick=${() => openSheet('stat', { bid: b.id, sid: s.id })} aria-label=${name + ': ' + v}>
               <span class="tile-l" title=${name}><span class="l-full">${name}</span>${s.short ? html`<span class="l-short">${s.short}</span>` : null}</span>
               <span class=${'tile-v' + sz}>${v}</span>
               ${sv.small ? html`<span class=${'tile-s' + (sv.sum ? ' sum' : '')}>${sv.small}</span>` : null}
@@ -527,6 +529,7 @@ function StatSheet({ bid, sid, isNew, depth }) {
       <${Field} label="Заметка">
         <${AutoText} value=${s.note} placeholder="Пояснение, откуда число, спасбросок…" onInput=${v => set('note', v)} />
       <//>
+      <${ColorPick} label="Цвет плитки" value=${s.color} none="Как у блока" onChange=${v => set('color', v)} />
       ${isNew ? null : html`<${BlockPick} bid=${bid} iid=${sid} />`}
     <//>`;
 }
@@ -781,11 +784,7 @@ function TrackEdit({ bid, tid, isNew, depth }) {
             onInput=${e => { const v = Math.max(0, parseInt(e.currentTarget.value.replace(/\D/g, '') || '0', 10)); change(hh => { const x = findIn(hh, bid, tid); x.cur = x.max > 0 && x.kind !== 'counter' ? Math.min(x.max, v) : v; }); }} />
         <//>
       </div>
-      <div class="field"><span class="field-l">Цвет</span>
-        <div class="swatches">
-          ${COLORS.map(c => html`<button key=${c} class=${'sw c-' + c + (t.color === c ? ' on' : '')} aria-label=${'Цвет ' + c} aria-pressed=${t.color === c ? 'true' : 'false'} onClick=${() => { buzz(); set('color', c); }}><i></i></button>`)}
-        </div>
-      </div>
+      <${ColorPick} label="Цвет шкалы" value=${t.color} none=${null} onChange=${v => set('color', v)} />
       ${t.kind === 'health' || t.kind === 'bar' ? html`<${Toggle} on=${t.pm !== false} label="Кнопки «−» и «+» по краям"
         hint="Шаг 1, держишь — бежит. Касание числа — ввести вручную" onChange=${v => set('pm', v)} />` : null}
       ${t.kind === 'counter' ? html`<${Toggle} on=${!!t.neg} label="Может уходить в минус" hint="Например, долг или штраф" onChange=${v => change(hh => { const x = findIn(hh, bid, tid); x.neg = v; if (!v && x.cur < 0) x.cur = 0; })} />` : null}
@@ -820,12 +819,12 @@ export function CondsBody({ b }) {
 // Метки состояний: в блоке и внутри шапки (там «+» маленький, без слова, когда метки уже есть)
 function CondChips({ b, head }) {
   const rm = c => { buzz(); change(hh => { const bb = findBlock(hh, b.id); bb.items = bb.items.filter(x => x.id !== c.id); }, `Снято: ${condLabel(c)}`); };
-  const tap = c => (b.tap === 'open' ? openSheet('cond', { bid: b.id, cid: c.id }) : rm(c));
+  const tap = c => (b.tap === 'open' || S.ui.edit ? openSheet('cond', { bid: b.id, cid: c.id }) : rm(c));   // в правке касание открывает метку (имя, число, цвет)
   const add = () => { primeKeyboard(); openSheet('cond-add', { bid: b.id }); };
   const n = b.items.length;
   return html`
-    <div class=${'conds' + (head ? ' hh-conds' : '')}>
-      ${b.items.map(c => html`<button key=${c.id} class=${'cond' + (b.tap === 'open' ? ' open' : '')} onClick=${() => tap(c)}
+    <div class=${'conds' + (head ? ' hh-conds' + tn(b.color) : '')}>
+      ${b.items.map(c => html`<button key=${c.id} class=${'cond' + (b.tap === 'open' ? ' open' : '') + tn(c.color)} onClick=${() => tap(c)}
         aria-label=${(b.tap === 'open' ? 'Открыть: ' : 'Снять: ') + condLabel(c)}>${c.name}${c.n > 0 ? html`<b class="cond-n">${c.n}</b>` : null}${c.note ? html`<i class="cond-dot"></i>` : null}<${Icon} n=${b.tap === 'open' ? 'chevron-right' : 'x'} /></button>`)}
       ${head ? html`<button class=${'cond add' + (n ? ' round' : '')} aria-label="Добавить состояние" onClick=${add}><${Icon} n="plus" />${n ? null : 'Состояние'}</button>`
         : html`<button class="cond add" onClick=${add}><${Icon} n="plus" /> ${n ? 'Ещё' : 'Добавить состояние'}</button>`}
@@ -863,8 +862,8 @@ function CondAdd({ bid, depth, list }) {
   return html`
     <${Frame} title=${list ? (b.title || 'Состояния') : 'Новое состояние'} depth=${depth}
       foot=${list && !v.trim() ? html`<button class="btn primary grow" onClick=${() => closeSheet()}>Готово</button>` : html`<button class="btn primary grow" disabled=${!v.trim()} onClick=${() => add(v)}>Добавить</button>`}>
-      ${list ? html`<div class="conds mb">
-        ${b.items.length ? b.items.map(c => html`<button key=${c.id} class="cond" onClick=${() => (b.tap === 'open' ? pushPage('cond', { bid, cid: c.id }) : rm(c))} aria-label=${'Снять: ' + condLabel(c)}>${c.name}${c.n > 0 ? html`<b class="cond-n">${c.n}</b>` : null}<${Icon} n=${b.tap === 'open' ? 'chevron-right' : 'x'} /></button>`) : html`<span class="hint">Сейчас ничего не наложено.</span>`}
+      ${list ? html`<div class=${'conds mb' + tn(b.color)}>
+        ${b.items.length ? b.items.map(c => html`<button key=${c.id} class=${'cond' + tn(c.color)} onClick=${() => (b.tap === 'open' ? pushPage('cond', { bid, cid: c.id }) : rm(c))} aria-label=${'Снять: ' + condLabel(c)}>${c.name}${c.n > 0 ? html`<b class="cond-n">${c.n}</b>` : null}<${Icon} n=${b.tap === 'open' ? 'chevron-right' : 'x'} /></button>`) : html`<span class="hint">Сейчас ничего не наложено.</span>`}
       </div>` : null}
       <form onSubmit=${e => { e.preventDefault(); add(v); }}>
         <input ref=${ref} class="inp" value=${v} maxLength="40" placeholder="Например, Отравлен" enterkeyhint="done" onInput=${e => setV(e.currentTarget.value)} />
@@ -897,6 +896,7 @@ function CondSheet({ bid, cid, depth }) {
       <${Field} label="Заметка">
         <${AutoText} value=${c.note} placeholder="Что даёт, до какого момента…" onInput=${v => set('note', v)} />
       <//>
+      <${ColorPick} label="Цвет метки" value=${c.color} none="Как у блока" onChange=${v => set('color', v)} />
     <//>`;
 }
 registerSheet('cond', CondSheet);
@@ -1008,19 +1008,11 @@ function ProfileSheet({ depth }) {
           <button class="chip accent" onClick=${() => addF('')}><${Icon} n="plus" />Своё поле</button>
         </div>
       </div>
-      <div class="field"><span class="field-l">Цвет героя</span>
-        <div class="swatches">
-          ${ACCENTS.map(c => html`<button key=${c || 'gold'} class=${'sw c-' + (c || 'gold') + ((h.accent || '') === c ? ' on' : '')} aria-label=${'Цвет: ' + ACCENT_NAME[c || 'gold']}
-            aria-pressed=${(h.accent || '') === c ? 'true' : 'false'} onClick=${() => { buzz(); change(hh => { hh.accent = c; }); }}><i></i></button>`)}
-        </div>
-        <p class="field-note">Заголовки и кнопки этого героя. Удобно, когда героев несколько.</p>
-      </div>
+      <${ColorPick} label="Цвет героя" value=${h.accent || 'gold'} none=${null} onChange=${c => change(hh => { hh.accent = c === 'gold' ? '' : c; })}
+        hint="Заголовки и кнопки всего листа. Свой цвет у блока, плитки, метки или записи — в их настройке." />
     <//>`;
 }
 registerSheet('profile', ProfileSheet);
-// Свой цвет героя: золото по умолчанию; красный не даём — он для урона
-const ACCENTS = ['', 'teal', 'blue', 'violet', 'green', 'orange', 'steel'];
-const ACCENT_NAME = { gold: 'золото', teal: 'бирюза', blue: 'синий', violet: 'фиалка', green: 'зелёный', orange: 'янтарь', steel: 'сталь' };
 
 // ---------- генератор имён ----------
 function NameSheet({ depth }) {

@@ -1,8 +1,8 @@
 // Экраны «Навыки», «Сумка», «Записи»: списки с группами, поиск, шторки правки.
 import { html, useState, useRef, useEffect } from './vendor/preact-htm.js';
 import { S, hero, change, openSheet, pushPage, closeSheet, buzz, toast, emit } from './store.js';
-import { Icon, Frame, Field, AutoText, Segmented, Stepper, Keypad, Empty, Grip, moveIn, registerSheet, primeKeyboard, useAutoFocus } from './ui.js';
-import { uid, newSkill, newItem, newGroup, newMoney, newNote, stepValue, hasPlus, nextPlus, pretty, plural } from './model.js';
+import { Icon, Frame, Field, AutoText, Segmented, Stepper, Keypad, Empty, Grip, ColorPick, moveIn, registerSheet, primeKeyboard, useAutoFocus } from './ui.js';
+import { uid, newSkill, newItem, newGroup, newMoney, newNote, stepValue, hasPlus, nextPlus, pretty, plural, tn } from './model.js';
 
 // Где лежат группы: навыки, сумка или свой список ('x:<id>' — своя вкладка, устроена как «Навыки»)
 const listOf = (h, kind) => (kind && kind.startsWith('x:') ? (h.lists || []).find(l => 'x:' + l.id === kind) : null);
@@ -84,12 +84,13 @@ function GroupedList({ kind, Row }) {
           list.splice(list.findIndex(x => x.id === g.id), 1);
         }, `Группа «${g.name || 'без названия'}» удалена${g.items.length ? ` (${g.items.length} ${plural(g.items.length, T.one, T.few, T.many)})` : ''}`);
         return html`
-          <section class=${'grp' + (open ? '' : ' closed')} data-dg key=${g.id}>
+          <section class=${'grp' + (open ? '' : ' closed') + tn(g.color)} data-dg key=${g.id}>
             ${edit ? html`
               <header class="grp-h edit">
                 <${Grip} onDrop=${onDropGroup} label="Перетащить группу" />
                 <input class="inp grp-in" value=${g.name} maxLength="60" placeholder="Группа без названия" aria-label="Название группы"
                   onInput=${e => change(hh => { findG(hh, kind, g.id).name = e.currentTarget.value; })} />
+                <button class="icon-btn" aria-label="Настроить группу: цвет" onClick=${() => openSheet('group', { kind, gid: g.id })}><${Icon} n="settings" /></button>
                 <button class="icon-btn danger" aria-label="Удалить группу" onClick=${delG}><${Icon} n="trash-2" /></button>
               </header>` : named ? html`
               <button class="grp-h" aria-expanded=${open ? 'true' : 'false'} onClick=${() => { if (!q) change(hh => { const x = findG(hh, kind, g.id); x.open = !x.open; }); }}>
@@ -142,7 +143,7 @@ export function ListPane({ kind }) {
 const MARKS = ['', '◆', '◆◆'];
 function SkillRow({ it, g, edit, onDrop, kind = 'skills' }) {
   return html`
-    <div class="row" data-dg>
+    <div class=${'row' + tn(it.color)} data-dg>
       ${edit ? html`<${Grip} onDrop=${onDrop} />` : null}
       <button class="row-main" onClick=${() => openSheet('skill', { kind, gid: g.id, iid: it.id })}>
         <span class=${'mark m' + it.mark} aria-label=${it.mark ? 'Отмечен' : ''}>${it.mark ? MARKS[it.mark] : ''}</span>
@@ -222,6 +223,7 @@ function SkillSheet({ kind = 'skills', gid, iid, isNew, depth }) {
       <${Field} label="Описание">
         <${AutoText} value=${it.note} rows="3" placeholder="Что даёт, когда применять, урон, дистанция…" onInput=${v => set('note', v)} />
       <//>
+      <${ColorPick} label="Цвет записи" value=${it.color} none="Как у группы" onChange=${v => set('color', v)} />
     <//>`;
 }
 registerSheet('skill', SkillSheet);
@@ -246,6 +248,7 @@ function GroupSheet({ kind, gid, isNew, depth }) {
             onInput=${e => change(hh => { findG(hh, kind, gid).name = e.currentTarget.value; })} />
         <//>
       </form>
+      <${ColorPick} label="Цвет группы" value=${g.color} onChange=${v => change(hh => { findG(hh, kind, gid).color = v; })} hint="Заголовок и карточка группы. У записи может быть свой цвет." />
       <p class="hint">Переставить или удалить группу можно в режиме правки (карандаш сверху).</p>
     <//>`;
 }
@@ -269,7 +272,7 @@ function ItemRow({ it, g, edit, onDrop }) {
   const params = it.params.filter(p => p.k.trim() || p.v.trim()).map(p => (p.k.trim() && p.v.trim() ? `${p.k.trim()}: ${p.v.trim()}` : p.k.trim() || p.v.trim()));
   const sub = params.length ? params.join(' · ') : it.note ? it.note.split('\n')[0] : '';
   return html`
-    <div class=${'row' + (it.qty === 0 ? ' gone' : '')} data-dg>
+    <div class=${'row' + (it.qty === 0 ? ' gone' : '') + tn(it.color)} data-dg>
       ${edit ? html`<${Grip} onDrop=${onDrop} />` : null}
       <button class="row-main" onClick=${() => openSheet('item', { gid: g.id, iid: it.id })}>
         <span class="row-tx">
@@ -342,6 +345,7 @@ function ItemSheet({ gid, iid, isNew, depth }) {
         </div>
       </div>
       <${GroupPicker} kind="bag" gid=${g0} onPick=${to => { moveToGroup('bag', g0, iid, to); setG(to); }} />
+      <${ColorPick} label="Цвет предмета" value=${it.color} none="Как у группы" onChange=${v => set('color', v)} />
     <//>`;
 }
 registerSheet('item', ItemSheet);
@@ -357,7 +361,7 @@ function Wallet() {
     <div class="wallet">
       ${money.map(m => html`
         <div class="coin-cell" data-dg key=${m.id}>
-          <button class="coin" onClick=${() => openSheet('money', { mid: m.id })}>
+          <button class=${'coin' + tn(m.color)} onClick=${() => openSheet('money', { mid: m.id })}>
             <span class="coin-n">${m.name || 'Монеты'}</span><span class="coin-v num">${m.value}</span>
           </button>
           ${edit ? html`<${Grip} onDrop=${onDrop} grid=${true} />` : null}
@@ -419,6 +423,7 @@ function MoneySheet({ mid, isNew, depth }) {
         <//>
         <button class="btn ghost danger" onClick=${del}><${Icon} n="trash-2" /> Удалить</button>
       </div>
+      <${ColorPick} label="Цвет монеты" value=${m.color} none="Золото" onChange=${v => set('color', v)} />
     <//>`;
 }
 registerSheet('money', MoneySheet);
@@ -473,7 +478,7 @@ export function NotesPane() {
   const card = (n, onDrop) => html`
     <div class="note-cell" data-dg key=${n.id}>
       ${edit ? html`<${Grip} onDrop=${onDrop} />` : null}
-      <div class=${'note-card' + (n.pin ? ' pinned' : '')} role="button" tabindex="0" onClick=${() => openSheet('note', { nid: n.id })}
+      <div class=${'note-card' + (n.pin ? ' pinned' : '') + tn(n.color)} role="button" tabindex="0" onClick=${() => openSheet('note', { nid: n.id })}
         onKeyDown=${e => { if (e.key === 'Enter') openSheet('note', { nid: n.id }); }}>
         <span class="note-t">${n.pin ? html`<${Icon} n="pin" cls="note-pin" />` : null}${n.title || firstLine(n.text) || 'Без названия'}</span>
         ${n.text && (n.title || n.text.includes('\n')) ? html`<${NotePreview} n=${n} />` : null}
@@ -537,6 +542,7 @@ function NoteSheet({ nid, isNew, depth }) {
       foot=${html`${!isNew ? html`<button class="btn ghost danger" onClick=${del}><${Icon} n="trash-2" /> Удалить</button>` : null}<button class="btn ghost" onPointerDown=${e => e.preventDefault()} onClick=${addCheck}><${Icon} n="square-check" /> Пункт</button><button class="btn primary grow" onClick=${() => closeSheet()}>Готово</button>`}>
       <input class="inp inp-title" value=${n.title} maxLength="120" placeholder="Заголовок" aria-label="Заголовок" onInput=${e => set('title', e.currentTarget.value)} />
       <${AutoText} inRef=${ref} value=${n.text} rows="8" cls="area-big" placeholder="Текст записи. Строка «[ ] …» станет галочкой." onInput=${v => set('text', v)} />
+      <${ColorPick} label="Цвет записи" value=${n.color} onChange=${v => change(hh => { hh.notes.find(y => y.id === nid).color = v; })} />
     <//>`;
 }
 NoteSheet.wide = true;

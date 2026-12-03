@@ -122,6 +122,16 @@ const OVERFLOW = () => {
       b1.items[0].top = true; b1.items[4].top = true;
       h.blocks.find(b => b.id === 'b6').fold = true;
       h.accent = 'teal';
+      // 1.3.0: свои цвета у блоков и записей
+      const by = id => h.blocks.find(b => b.id === id);
+      if (by('b3')) { by('b3').color = 'blue'; by('b3').items[0].color = 'red'; }
+      if (by('b2')) { by('b2').color = 'olive'; if (by('b2').items[0]) by('b2').items[0].color = 'pink'; }
+      if (by('b5')) { by('b5').color = 'brown'; by('b5').items[1].color = 'sky'; }
+      if (h.skills[0]) h.skills[0].color = 'violet';
+      if (h.bag.groups[0]) h.bag.groups[0].color = 'red';
+      h.bag.money.forEach((m, i) => { m.color = ['gold', 'steel', 'orange'][i] || ''; });
+      if (h.notes[0]) h.notes[0].color = 'green';
+      h.tabs = Object.assign(h.tabs || {}, { colors: { skills: 'violet', bag: 'brown', notes: 'sky' } });
       localStorage.setItem(k, JSON.stringify(h));
     });
     await p.reload(); await p.waitForSelector('.topbar'); await p.waitForTimeout(450);

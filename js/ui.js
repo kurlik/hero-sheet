@@ -1,7 +1,7 @@
 // Общие детали интерфейса: значки, шторка, всплывашка, поля, степпер, цифровая панель, перетаскивание.
 import { html, useState, useEffect, useRef, useLayoutEffect } from './vendor/preact-htm.js';
 import { S, closeSheet, backPage, sheetTop, hideToast, buzz } from './store.js';
-import { pretty } from './model.js';
+import { pretty, COLORS, COLOR_NAMES } from './model.js';
 
 export const Icon = ({ n, cls = '' }) => html`<svg class=${'ic ' + cls} aria-hidden="true"><use href=${'#i-' + n} /></svg>`;
 
@@ -171,6 +171,20 @@ export function Toggle({ on, onChange, label, hint }) {
       <span class="toggle-tx"><span class="toggle-l">${label}</span>${hint ? html`<span class="toggle-h">${hint}</span>` : null}</span>
       <span class="switch"><span></span></span>
     </button>`;
+}
+
+// Выбор цвета (1.3.0): «без цвета» (или «как у блока») и 12 цветов палитры. Цвета заданы парами для двух тем —
+// текст на подкрашенном читается всегда. none: подпись пустого кружка; null — пустого нет (у шкалы цвет есть всегда).
+export function ColorPick({ value, onChange, label = 'Цвет', none = 'Без цвета', hint }) {
+  const pick = c => () => { buzz(); onChange(c); };
+  return html`
+    <div class="field color-pick"><span class="field-l">${label}<span class="cp-now"> · ${value ? COLOR_NAMES[value] || value : none}</span></span>
+      <div class="swatches" role="group" aria-label=${label}>
+        ${none ? html`<button class=${'sw none' + (!value ? ' on' : '')} aria-label=${none} aria-pressed=${!value ? 'true' : 'false'} onClick=${pick('')}><i></i></button>` : null}
+        ${COLORS.map(c => html`<button key=${c} class=${'sw c-' + c + (value === c ? ' on' : '')} aria-label=${COLOR_NAMES[c]} aria-pressed=${value === c ? 'true' : 'false'} onClick=${pick(c)}><i></i></button>`)}
+      </div>
+      ${hint ? html`<p class="field-note">${hint}</p>` : null}
+    </div>`;
 }
 
 // Выбор из нескольких

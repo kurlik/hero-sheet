@@ -3,9 +3,9 @@
 import { html, useState, useRef, useEffect } from './vendor/preact-htm.js';
 import { hero, change, openSheet, pushPage, backPage, closeSheet, buzz, toast } from './store.js';
 import {
-  Icon, Frame, Field, AutoText, Empty, Grip, moveIn, registerSheet, primeKeyboard, useAutoFocus, useWidth, remPx, tileCols,
+  Icon, Frame, Field, AutoText, Empty, Grip, ColorPick, moveIn, registerSheet, primeKeyboard, useAutoFocus, useWidth, remPx, tileCols,
 } from './ui.js';
-import { newSlot } from './model.js';
+import { newSlot, tn } from './model.js';
 
 const findBlock = (h, bid) => h.blocks.find(b => b.id === bid);
 const findSlot = (h, bid, sid) => { const b = findBlock(h, bid); return b && b.items ? b.items.find(x => x.id === sid) : null; };
@@ -60,7 +60,7 @@ export function GearBody({ b, edit }) {
             const v = slotValue(h, s);
             return html`
             <div class="tile-cell" data-dg key=${s.id}>
-              <button class=${'tile gear-tile' + (v ? '' : ' unset')} onClick=${() => open(s)} aria-label=${`${s.name || 'Слот'}: ${v || 'пусто'}`}>
+              <button class=${'tile gear-tile' + (v ? '' : ' unset') + tn(s.color)} onClick=${() => open(s)} aria-label=${`${s.name || 'Слот'}: ${v || 'пусто'}`}>
                 <span class="tile-l">${s.name || 'Слот'}</span>
                 <span class="gt-v">${v || 'пусто'}</span>
                 ${s.sub ? html`<span class="tile-s">${s.sub}</span>` : null}
@@ -77,7 +77,7 @@ export function GearBody({ b, edit }) {
         ${b.items.map(s => {
           const v = slotValue(h, s);
           return html`
-          <div class="row gear-row" data-dg key=${s.id}>
+          <div class=${'row gear-row' + tn(s.color)} data-dg key=${s.id}>
             <button class="row-main" onClick=${() => open(s)} aria-label=${`${s.name || 'Слот'}: ${v || 'пусто'}`}>
               <span class="gear-k">${s.name || 'Слот'}</span>
               <span class=${'gear-v' + (v ? '' : ' unset')}>${s.ref && bagItem(h, s.ref) ? html`<${Icon} n="backpack" cls="gear-ref" />` : null}${v || 'пусто'}</span>
@@ -192,6 +192,7 @@ function SlotSheet({ bid, sid, depth }) {
       <${Field} label="Название слота">
         <input class="inp" value=${s.name} maxLength="40" placeholder="Например, Голова" onInput=${e => set('name', e.currentTarget.value)} />
       <//>
+      <${ColorPick} label="Цвет слота" value=${s.color} none="Как у блока" onChange=${v => set('color', v)} />
     <//>`;
 }
 registerSheet('slot', SlotSheet);
