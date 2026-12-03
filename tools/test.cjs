@@ -28,7 +28,8 @@ const check = (name, cond, extra = '') => { all++; if (cond) ok++; console.log(`
   const tap = async (sel) => { try { await p.locator(sel).first().click({ timeout: 6000 }); } catch (e) { if (process.env.SHOT) await p.screenshot({ path: process.env.SHOT }); throw new Error('не нажалось: ' + sel + ' — ' + String(e.message).split('\n').slice(0, 6).join(' / ')); } await wait(); };
   const done = async () => { await p.locator('.sheet-f .btn.primary').last().click(); await wait(320); };
   const editOn = () => tap('[aria-label^="Правка листа"]');
-  const editOff = () => tap('.topbar .btn.primary:has-text("Готово")');
+  const editOff = () => tap('.edit-done');   // 1.2.0: «Готово» в шапке (галочка) или в строке сверху
+  const closeSheets = async () => { for (let i = 0; i < 3 && await count('.sheet'); i++) { await p.keyboard.press('Escape'); await wait(300); } };
   const keypad = async digits => { for (const d of String(digits)) await p.locator(`.kp:text-is("${d}")`).click(); };
   const tab = async name => { await p.locator(`.tabbar .tab:has-text("${name}")`).click(); await wait(); };
   const undo = async () => { await p.locator('.toast-a').click(); await wait(); };
@@ -289,7 +290,7 @@ const check = (name, cond, extra = '') => { all++; if (cond) ok++; console.log(`
   await p.locator('.blk-cell:has(.blk-stats) [aria-label="Настроить блок"]').click(); await wait();
   await tap('.sheet .toggle-row:has-text("Показывать заголовок")');
   await done();
-  await tap('.topbar .btn.primary');
+  await editOff();
   const h0 = await hs();
   await tap('[aria-label^="Правка листа"]');
   const h1 = await hs();
@@ -389,7 +390,7 @@ const check = (name, cond, extra = '') => { all++; if (cond) ok++; console.log(`
   check('«Сбросить раскладку»: все блоки во всю ширину', (await p.locator('.blk-cell').evaluateAll(cs => cs.every(c => getComputedStyle(c).gridColumnStart === 'span 12'))));
   await undo();
   check('«Отменить» вернул раскладку', (await colsNow()) === layout0 && layout0.includes('span 6'), layout0);
-  await tap('.topbar .btn.primary');
+  await editOff();
   check('режим правки выключен', await count('.topbar.editing') === 0);
 
   // ---- сохранение ----
@@ -412,7 +413,8 @@ const check = (name, cond, extra = '') => { all++; if (cond) ok++; console.log(`
   await p.locator('.inp-name').fill('Борн');
   await done();
   check('второй герой открыт', await txt('.hero-name') === 'Борн');
-  await tap('.tb-hero');
+  // 1.2.0: на «Герое» строки над шапкой нет — список героев в ☰ → «Мои герои»
+  await tap('[aria-label="Меню"]'); await tap('.menu-row:has-text("Мои герои")');
   check('в списке два героя', await count('.hero-row') === 2);
   await tap('.hero-pick:has-text("Лира")');
   check('переключился обратно на Лиру', await txt('.hero-name') === 'Лира');
@@ -440,17 +442,19 @@ const check = (name, cond, extra = '') => { all++; if (cond) ok++; console.log(`
   await p.keyboard.press('Escape'); await wait(350);
 
   // ---- удалить героя ----
+  await tab('Навыки');   // на других вкладках строка сверху закреплена: список героев с портрета в ней
   await tap('.tb-hero');
   await tap('.hero-row:has-text("из файла") [aria-label^="Действия"]');
   await tap('.menu-row:has-text("Удалить героя")');
   await tap('.confirm .btn.danger-fill');
   await wait(300);
-  await p.keyboard.press('Escape'); await wait(300);
-  check('герой удалён', !(await p.locator('.hero-name').textContent()).includes('из файла'));
+  await closeSheets();
+  check('герой удалён', !(await txt('.tb-name')).includes('из файла'), await txt('.tb-name'));
   await undo();
   await tap('.tb-hero');
   check('«Вернуть» восстановил героя', await count('.hero-row') === 3);
-  await p.keyboard.press('Escape'); await wait(300);
+  await closeSheets();
+  await tab('Герой');
 
   // ---- тема и размер ----
   await tap('[aria-label="Меню"]');
@@ -463,7 +467,7 @@ const check = (name, cond, extra = '') => { all++; if (cond) ok++; console.log(`
   await p.keyboard.press('Escape'); await wait(300);
 
   // ---- кнопка «Назад» телефона закрывает шторку ----
-  await tap('.hero-head');
+  await tap('.hh-cover');
   await p.goBack(); await wait(350);
   check('«Назад» закрывает шторку', await count('.sheet') === 0);
 
@@ -483,6 +487,7 @@ const check = (name, cond, extra = '') => { all++; if (cond) ok++; console.log(`
   await tab('Герой');
   await swipe('.hero-pane', 300, 420, 140, 430);
   check('свайп влево: Герой → Навыки', await onTab() === 'Навыки');
+  check('после свайпа страница не моргает (анимация появления снята)', await p.evaluate(() => { const e = document.querySelector('.pane-in'); return !!e && getComputedStyle(e).animationName === 'none'; }));
   await swipe('.pane-in', 120, 420, 290, 410);
   check('свайп вправо: Навыки → Герой', await onTab() === 'Герой');
   await swipe('.hero-pane', 120, 420, 290, 410);
@@ -494,6 +499,43 @@ const check = (name, cond, extra = '') => { all++; if (cond) ok++; console.log(`
   await swipe('.pane-in', 8, 420, 200, 420);
   check('от самого края не листает (жест «Назад»)', await onTab() === 'Записи');
   await tab('Герой');
+
+  // ---- 1.2.0: ✎ ☰ в шапке, строка сверху выезжает, состояния в шапке, заголовки на кромке ----
+  check('✎ и ☰ в шапке', await count('.hero-head .hh-act [aria-label^="Правка листа"]') === 1 && await count('.hero-head .hh-act [aria-label^="Меню"]') === 1);
+  await p.evaluate(() => window.scrollTo(0, 0)); await wait(400);
+  check('над шапкой строки нет', await count('.topbar.auto:not(.show)') === 1, await p.locator('.topbar').getAttribute('class'));
+  await p.setViewportSize({ width: 390, height: 420 }); await wait(300);   // низкий экран: листу есть куда прокручиваться
+  const room = await p.evaluate(() => document.documentElement.scrollHeight - innerHeight);
+  await p.evaluate(() => window.scrollTo(0, 400)); await wait(500);
+  check('шапка ушла за край — строка выехала', await count('.topbar.auto.show') === 1, 'прокрутки ' + room + ' px; ' + await p.locator('.topbar').getAttribute('class'));
+  await p.evaluate(() => window.scrollTo(0, 0)); await wait(500);
+  check('наверху строка снова спрятана', await count('.topbar.auto:not(.show)') === 1);
+  await p.setViewportSize({ width: 390, height: 844 }); await wait(300);
+  await tab('Навыки');
+  check('на других вкладках строка на месте', await count('.topbar.pinned.show') === 1);
+  await tab('Герой');
+  // заголовок карточки снаряжения стоит на её верхней кромке
+  const edge = await p.evaluate(() => { const b = document.querySelector('.blk-gear:not(.bare)'); if (!b) return 'нет блока'; const t = b.querySelector('.blk-t').getBoundingClientRect(); return Math.round((t.top + t.bottom) / 2 - b.getBoundingClientRect().top); });
+  check('заголовок «Броня» на кромке карточки', typeof edge === 'number' && Math.abs(edge) <= 2, String(edge));
+  // состояния внутри шапки и обратно
+  await editOn();
+  check('в правке «Готово» в шапке на месте ✎', await count('.hero-head .hh-act .edit-done') === 1);
+  await p.locator('.blk-cell:has(.blk-head) [aria-label="Настроить блок"]').click(); await wait();
+  await tap('.head-inside .chip:has-text("Состояния")');
+  await done();
+  await editOff();
+  check('состояния метками в шапке, в сетке их блока нет', await count('.hero-head .hh-conds .cond:not(.add)') === 1 && await count('.blk-cell .blk-conds') === 0);
+  await p.setViewportSize({ width: 390, height: 420 }); await wait(300);
+  await p.evaluate(() => window.scrollTo(0, 400)); await wait(500);
+  check('шапка ушла — в строке счётчик состояний', await count('.topbar.show .tb-cond') === 1);
+  await p.evaluate(() => window.scrollTo(0, 0)); await wait(400);
+  await p.setViewportSize({ width: 390, height: 844 }); await wait(300);
+  await editOn();
+  await p.locator('.blk-cell:has(.blk-head) [aria-label="Настроить блок"]').click(); await wait();
+  await tap('.head-inside .chip:text-is("Ничего")');
+  await done();
+  await editOff();
+  check('и обратно в лист', await count('.hh-conds') === 0 && await count('.blk-conds .cond:not(.add)') === 1);
 
   // ---- 1.1: возможности по желанию ----
   // свернуть блок касанием заголовка
@@ -512,9 +554,9 @@ const check = (name, cond, extra = '') => { all++; if (cond) ok++; console.log(`
   check('шапку можно убрать', await count('.blk-head') === 0 && (await txt('.toast-t')).includes('Шапка убрана'));
   await undo();
   check('и вернуть', await count('.blk-head') === 1);
-  await tap('.topbar .btn.primary');
+  await editOff();
   // генератор имён
-  await tap('.hero-head');
+  await tap('.hh-cover');
   await tap('.name-gen');
   check('генератор имён: 8 вариантов', await count('.name-pick') === 8, (await count('.name-pick')) + '');
   const nm = await txt('.name-pick');

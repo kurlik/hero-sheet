@@ -15,6 +15,7 @@ export const S = {
   ui: {
     tab: 'hero', edit: false, sheet: null, toast: null, search: { skills: '', bag: '', notes: '' },
     storageError: false, wide: false, xwide: false, standalone: false, installEvt: null, update: null, glance: false,
+    headSeen: true,   // имя в шапке видно — тонкая строка сверху спрятана (1.2.0)
   },
 };
 
@@ -393,6 +394,24 @@ window.addEventListener('popstate', () => {
   if (S.ui.edit) { S.ui.edit = false; emit(); }
 });
 export function sheetTop() { const sh = S.ui.sheet; return sh ? sh.stack[sh.stack.length - 1] : null; }
+
+// Правка листа (✎): своя запись в истории, «Назад» телефона из неё выходит
+export function toggleEdit() {
+  buzz();
+  if (!S.ui.edit) {
+    S.ui.edit = true;
+    try { history.pushState({ lhEdit: 1 }, ''); } catch (e) { /* ничего */ }
+    emit();
+  } else {
+    try { history.back(); } catch (e) { S.ui.edit = false; emit(); }
+  }
+}
+// Две недели без копии, а лист менялся — мягко напоминаем точкой на ☰
+export function backupStale(h) {
+  if (!h) return false;
+  const t = S.index.backup || 0;
+  return Date.now() - Math.max(t, h.created) > 14 * 864e5 && h.updated > t;
+}
 
 // ---------- всплывашка ----------
 let toastTimer = 0;

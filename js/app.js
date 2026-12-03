@@ -1,12 +1,12 @@
 // Оболочка: верхняя строка, вкладки, раскладка телефона и планшета, первый запуск.
-import { html, useEffect, useLayoutEffect, useRef } from './vendor/preact-htm.js';
+import { html, useEffect, useLayoutEffect } from './vendor/preact-htm.js';
 import { S, hero, useStore, openSheet, setTab, emit, buzz, settings, undo, redo, undoInfo } from './store.js';
 import { Icon, SheetHost, ToastHost } from './ui.js';
-import { HeroPane, Portrait, topTracks } from './hero.js';
+import { HeroPane, Portrait, topTracks, BarBtns, condLabel } from './hero.js';
 import { SkillsPane, BagPane, NotesPane, ListPane } from './lists.js';
 import { newHeroFlow, pickHeroFile } from './menu.js';
 import { Glance } from './extras.js';
-import { heroTabs } from './model.js';
+import { heroTabs, headBlock, headInner } from './model.js';
 
 const PANES = { hero: HeroPane, skills: SkillsPane, bag: BagPane, notes: NotesPane };
 // Содержимое вкладки (свой список — один компонент с kind, чтобы поле поиска не пересоздавалось)
@@ -15,6 +15,7 @@ const paneEl = k => (PANES[k] ? html`<${PANES[k]} key=${k} />` : html`<${ListPan
 // Видна ли шкала на экране (иначе показываем её числа в верхней строке)
 const seen = new Map();   // id шкалы → видна ли
 let io = null, watchedKey = '';
+const barH = () => { const el = document.querySelector('.topbar'); return el ? el.offsetHeight : 48; };
 function watchTracks(ids) {
   const els = ids.map(id => document.querySelector(`[data-tid="${id}"]`));
   const key = ids.join(',') + '|' + els.map(e => (e ? 1 : 0)).join('');
@@ -27,30 +28,56 @@ function watchTracks(ids) {
     let ch = false;
     es.forEach(e => { const id = e.target.getAttribute('data-tid'); if (seen.get(id) !== e.isIntersecting) { seen.set(id, e.isIntersecting); ch = true; } });
     if (ch) emit();
-  }, { rootMargin: '-56px 0px 0px 0px' });
+  }, { rootMargin: `-${barH()}px 0px 0px 0px` });
   els.forEach(el => { if (el) io.observe(el); });
 }
 
-function toggleEdit() {
-  buzz();
-  if (!S.ui.edit) {
-    S.ui.edit = true;
-    try { history.pushState({ lhEdit: 1 }, ''); } catch (e) { /* ничего */ }
-    emit();
-  } else {
-    try { history.back(); } catch (e) { S.ui.edit = false; emit(); }
-  }
+// Видно ли имя в шапке (1.2.0). Пока видно — тонкая строка сверху спрятана, ✎ ☰ в самой шапке;
+// имя ушло под край — строка выезжает. Первое значение считаем сразу, до отрисовки, чтобы строка не мигала.
+let hio = null, hEl = null;
+function watchHead() {
+  const el = document.querySelector('.hero-head .hero-name');
+  if (!el || (el === hEl && el.isConnected)) return;   // шапки нет (другая вкладка) — прежнее значение не трогаем
+  hEl = el;
+  if (hio) { hio.disconnect(); hio = null; }
+  // край — низ статусной строки телефона, а не низ тонкой строки: у самого верха листа имя может стоять под ней,
+  // и строка выезжала бы над нетронутой шапкой
+  const top = Math.max(0, barH() - 48);
+  const r = el.getBoundingClientRect();
+  const now = r.bottom > top && r.top < window.innerHeight;
+  if (S.ui.headSeen !== now) { S.ui.headSeen = now; emit(); }
+  if (!window.IntersectionObserver) return;
+  hio = new IntersectionObserver(es => {
+    const v = es[es.length - 1].isIntersecting;
+    if (S.ui.headSeen !== v) { S.ui.headSeen = v; emit(); }
+  }, { rootMargin: `-${top}px 0px 0px 0px` });
+  hio.observe(el);
+}
+
+// Режим тонкой строки: над шапкой её нет. Закреплена (видна всегда) на других вкладках, без шапки
+// и с кнопками отмены сверху; иначе выезжает, только когда имя в шапке ушло за край.
+export function barMode(h) {
+  const heroHere = S.ui.wide || S.ui.tab === 'hero';
+  const hasHead = !!headBlock(h);
+  const pinned = !heroHere || !hasHead || !!settings().undoBar;
+  return { heroHere, hasHead, pinned, show: pinned || !S.ui.headSeen };
 }
 
 function TopBar() {
   const h = hero();
-  const heroTabVisible = S.ui.wide || S.ui.tab === 'hero';
-  const tops = S.ui.edit ? [] : topTracks(h).filter(({ t }) => !(heroTabVisible && seen.get(t.id) !== false && document.querySelector(`[data-tid="${t.id}"]`)));
+  const m = barMode(h);
+  const tops = S.ui.edit || !m.show ? [] : topTracks(h).filter(({ t }) => !(m.heroHere && seen.get(t.id) !== false && document.querySelector(`[data-tid="${t.id}"]`)));
   const st = settings();
   const ui = st.undoBar && !S.ui.edit ? undoInfo() : null;
+  // состояния из шапки — числом, пока шапка за краем
+  const inn = !S.ui.edit && m.show && m.heroHere && !S.ui.headSeen ? headInner(h) : null;
+  const conds = inn && inn.items.length ? inn : null;
+  const named = !m.heroHere || !m.hasHead || !S.ui.headSeen || S.ui.edit;   // имя видно в шапке — здесь не дублируем
+  const n = tops.length + (conds ? 1 : 0);
   return html`
-    <header class=${'topbar' + (S.ui.edit ? ' editing' : '') + (tops.length ? ' with-hp' : '') + (tops.length > 1 ? ' two' : '') + (ui ? ' undo' : '')}>
-      <button class="tb-hero" onClick=${() => openSheet('heroes')} aria-label="Герои">
+    <header class=${'topbar' + (m.pinned ? ' pinned' : ' auto') + (m.show ? ' show' : '') + (S.ui.edit ? ' editing' : '') + (n ? ' with-hp' : '') + (n > 1 ? ' two' : '') + (ui ? ' undo' : '')}
+      inert=${!m.show} aria-hidden=${m.show ? null : 'true'}>
+      <button class=${'tb-hero' + (named ? '' : ' quiet')} onClick=${() => openSheet('heroes')} aria-label="Герои" tabindex=${named ? null : '-1'}>
         <${Portrait} h=${h} size="s" />
         <span class="tb-name">${S.ui.edit ? 'Правка листа' : (h.name || 'Безымянный герой')}</span>
         ${S.ui.edit ? null : html`<${Icon} n="chevron-down" cls="tb-chev" />`}
@@ -61,21 +88,15 @@ function TopBar() {
           aria-label=${`${t.name || 'Шкала'} ${t.cur}${t.max > 0 && t.kind !== 'counter' ? ' из ' + t.max : ''}`}>
           ${t.kind === 'health' ? html`<${Icon} n="heart" />` : html`<i class="tb-dot"></i>`}<b class="num">${t.cur}</b>${t.max > 0 && t.kind !== 'counter' ? html`<span>/${t.max}</span>` : null}${t.temp ? html`<i class="num">+${t.temp}</i>` : null}
         </button>`)}
+      ${conds ? html`
+        <button class="tb-hp tb-cond" onClick=${() => openSheet('cond-add', { bid: conds.id, list: true })} aria-label=${'Состояния: ' + conds.items.map(condLabel).join(', ')}>
+          <${Icon} n="tag" /><b class="num">${conds.items.length}</b>
+        </button>` : null}
       ${ui ? html`
         <button class="icon-btn tb-undo" aria-label=${ui.undo ? 'Отменить: ' + ui.undo : 'Отменять нечего'} disabled=${!ui.undo} onClick=${undo}><${Icon} n="undo-2" /></button>
         <button class="icon-btn tb-undo" aria-label=${ui.redo ? 'Вернуть: ' + ui.redo : 'Возвращать нечего'} disabled=${!ui.redo} onClick=${redo}><${Icon} n="redo-2" /></button>` : null}
-      ${S.ui.edit ? html`
-        <button class="btn primary sm" onClick=${toggleEdit}><${Icon} n="check" /> Готово</button>` : html`
-        <button class="icon-btn" aria-label="Правка листа: порядок, названия, удаление" onClick=${toggleEdit}><${Icon} n="pencil" /></button>`}
-      <button class=${'icon-btn' + (backupStale(h) ? ' has-dot' : '')} aria-label=${backupStale(h) ? 'Меню (пора сохранить копию героя)' : 'Меню'} onClick=${() => openSheet('menu')}><${Icon} n="menu" /></button>
+      <${BarBtns} />
     </header>`;
-}
-
-// Две недели без копии, а лист менялся — мягко напоминаем точкой на ☰
-export function backupStale(h) {
-  if (!h) return false;
-  const t = S.index.backup || 0;
-  return Date.now() - Math.max(t, h.created) > 14 * 864e5 && h.updated > t;
 }
 
 const scrollMemo = {};
@@ -179,7 +200,7 @@ function Panes({ tabs }) {
     const side = others.some(t => t[0] === tab) ? tab : others[0][0];
     return html`
       <main class="panes three">
-        <section class="pane pane-hero" key="h"><${HeroPane} /></section>
+        <div class="pane-wrap" key="h"><section class="pane pane-hero"><${HeroPane} /></section><${TopBar} /></div>
         <section class="pane" key="s"><div class="pane-cap"><${Icon} n=${mid[2]} />${mid[1]}</div>${paneEl(mid[0])}</section>
         <section class="pane" key="b">${others.length > 1 ? html`<${SideTabs} tabs=${others} />` : html`<div class="pane-cap"><${Icon} n=${others[0][2]} />${others[0][1]}</div>`}${paneEl(side)}</section>
       </main>`;
@@ -188,12 +209,13 @@ function Panes({ tabs }) {
     const side = rest.some(t => t[0] === tab) ? tab : rest[0][0];
     return html`
       <main class="panes two">
-        <section class="pane pane-hero" key="h"><${HeroPane} /></section>
+        <div class="pane-wrap" key="h"><section class="pane pane-hero"><${HeroPane} /></section><${TopBar} /></div>
         <section class="pane" key="s"><${SideTabs} tabs=${rest} />${paneEl(side)}</section>
       </main>`;
   }
   const k = tabs.some(t => t[0] === tab) ? tab : 'hero';
-  return html`<main class="panes one"><section class="pane" key=${k}>${paneEl(k)}</section></main>`;
+  // строка сверху — после листа: кнопки шапки идут в порядке чтения первыми, а строка лежит поверх (fixed)
+  return html`<main class="panes one"><section class="pane" key=${k}>${paneEl(k)}</section></main><${TopBar} />`;
 }
 
 function Welcome() {
@@ -234,10 +256,16 @@ export function App() {
     const el = swipeIn && document.querySelector('.panes.one > .pane');
     if (el) {   // новая вкладка въезжает с той стороны, откуда листали
       el.classList.add(swipeIn > 0 ? 'sw-r' : 'sw-l');
-      setTimeout(() => el.classList.remove('sw-r', 'sw-l'), 320);
+      setTimeout(() => {
+        // снятие класса возвращало обычную анимацию появления, и она шла заново: страница моргала (1.2.0)
+        const inn = el.querySelector('.pane-in');
+        if (inn) inn.style.animation = 'none';
+        el.classList.remove('sw-r', 'sw-l');
+      }, 320);
     }
     swipeIn = 0;
   }, [tab, h && h.id]);
+  useLayoutEffect(() => { if (h) watchHead(); });   // после прокрутки вкладки на её место
   useEffect(() => {
     document.documentElement.classList.toggle('editing', !!S.ui.edit);
   }, [S.ui.edit]);
@@ -245,9 +273,8 @@ export function App() {
   const tabs = heroTabs(h);
 
   return html`
-    <div class=${'app' + (h ? '' : ' no-hero')}>
+    <div class=${'app' + (h ? (barMode(h).pinned ? ' tb-pinned' : ' tb-auto') : ' no-hero')}>
       ${h ? html`
-        <${TopBar} />
         <${Panes} tabs=${tabs} />
         ${!S.ui.wide && tabs.length > 1 ? html`<${TabBar} tabs=${tabs} />` : null}` : html`<${Welcome} />`}
       ${h && S.ui.glance ? html`<${Glance} />` : null}

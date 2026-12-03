@@ -32,7 +32,8 @@ export const BLOCK_TYPES = {
 };
 
 // Сетка экрана «Герой»: 12 колонок, ряд 0,5rem. w — ширина в колонках, h — высота в рядах (0 — по содержимому).
-export const GRID = { cols: 12, minW: 3, minH: 8, maxH: 400 };   // самый узкий блок — ¼
+// В CSS ряд мельче (0,25rem, sub = 2 на ряд): зазор между блоками ровный, без добавки до 7 px от округления (1.2.0).
+export const GRID = { cols: 12, minW: 3, minH: 8, maxH: 400, sub: 2 };   // самый узкий блок — ¼
 export const clampW = w => Math.min(GRID.cols, Math.max(GRID.minW, Math.round(w) || GRID.cols));
 // Вид блока: «авто» меняется от размера, остальное — закреплено вручную
 export const BLOCK_VIEWS = {
@@ -47,8 +48,16 @@ export const clampH = h => (h > 0 ? Math.min(GRID.maxH, Math.max(GRID.minH, Math
 export function newBlock(type) {
   const b = { id: uid(), type, title: type === 'head' ? '' : BLOCK_TYPES[type] ? BLOCK_TYPES[type].title : 'Блок', w: GRID.cols, h: 0, view: 'auto', bare: type === 'head', fold: false };
   if (type === 'note') b.text = '';
-  else if (type !== 'head') b.items = [];
+  else if (type === 'head') b.inner = '';   // inner — блок внутри шапки (пока только «Состояния»), '' — ничего
+  else b.items = [];
   return b;
+}
+
+// Блок внутри шапки (1.2.0): живёт в общем списке, но в сетке не показывается
+export const headBlock = h => (h && h.blocks.find(b => b.type === 'head')) || null;
+export function headInner(h) {
+  const hd = headBlock(h);
+  return hd && hd.inner ? h.blocks.find(b => b.id === hd.inner && b.type === 'conds') || null : null;
 }
 
 export const TRACK_KINDS = {
@@ -120,6 +129,7 @@ export function normalizeHero(h) {
     const o = { id: id(b.id), type: b.type, title: str(b.title, 60), w: clampW(num(b.w, GRID.cols)), h: b.type === 'head' ? 0 : clampH(num(b.h, 0)),
       view: (BLOCK_VIEWS[b.type] || []).some(([v]) => v === b.view) ? b.view : 'auto', bare: b.type === 'head' || !!b.bare, fold: !!b.fold };
     if (b.type === 'note') o.text = str(b.text, 20000);
+    if (b.type === 'head') o.inner = typeof b.inner === 'string' ? b.inner : '';
     if (b.type === 'stats') o.items = arr(b.items).map(s => ({ id: id(s.id), name: str(s.name, 40), short: str(s.short, 12), value: str(s.value, 20), sub: str(s.sub, 20), plus: s.plus !== false, note: str(s.note, 4000) }));
     if (b.type === 'tracks') o.items = arr(b.items).map(t => {
       const kind = TRACK_KINDS[t.kind] ? t.kind : 'bar', neg = kind === 'counter' && !!t.neg;
@@ -135,6 +145,9 @@ export function normalizeHero(h) {
   });
   // герой из 1.0: шапка была над блоками — ставим её первым блоком
   if (num(h.v, 1) < HERO_V && !head) out.blocks.unshift(newBlock('head'));
+  // внутри шапки может жить только существующий блок «Состояния»
+  const hd = out.blocks.find(b => b.type === 'head');
+  if (hd && !out.blocks.some(b => b.id === hd.inner && b.type === 'conds')) hd.inner = '';
   const group = (g, item) => ({ id: id(g.id), name: str(g.name, 60), open: g.open !== false, items: arr(g.items).map(item) });
   const skill = s => ({ id: id(s.id), name: str(s.name, 80), value: str(s.value, 20), mark: Math.min(2, Math.max(0, num(s.mark))), note: str(s.note, 8000) });
   out.skills = arr(h.skills).map(g => group(g, skill));
