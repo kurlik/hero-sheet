@@ -14,6 +14,7 @@ export const S = {
   heroes: {},
   ui: {
     tab: 'hero', edit: false, sheet: null, toast: null, search: { skills: '', bag: '', notes: '' },
+    tagf: {}, opened: {}, showHidden: {},   // 1.5.0: фильтр по метке, развёрнутые строки, показ скрытых — по вкладкам, не сохраняются
     storageError: false, wide: false, xwide: false, standalone: false, installEvt: null, update: null, glance: false,
     headSeen: true,   // имя в шапке видно — тонкая строка сверху спрятана (1.2.0)
   },
@@ -202,7 +203,14 @@ function watch(h) {
     if (b.type === 'gear') b.items.forEach(x => m.set('g' + x.id, [x.name || 'Слот', x.value.trim() || '—']));
   });
   h.bag.money.forEach(x => m.set('m' + x.id, [x.name || 'Деньги', String(x.value)]));
-  h.bag.groups.forEach(g => g.items.forEach(it => m.set('i' + it.id, [it.name || 'Предмет', '×' + it.qty])));
+  h.bag.groups.forEach(g => g.items.forEach(it => {
+    m.set('i' + it.id, [it.name || 'Предмет', '×' + it.qty]);
+    if (it.ch) m.set('u' + it.id, [(it.name || 'Предмет') + ', заряды', it.ch.cur + (it.ch.max ? '/' + it.ch.max : '')]);
+  }));
+  // заряды навыков и записей своих списков (1.5.0)
+  [...h.skills, ...(h.lists || []).flatMap(l => l.groups)].forEach(g => g.items.forEach(it => {
+    if (it.uses) m.set('u' + it.id, [(it.name || 'Навык') + ', заряды', it.uses.cur + (it.uses.max ? '/' + it.uses.max : '')]);
+  }));
   return m;
 }
 function journal(h, a, b) {

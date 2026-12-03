@@ -101,12 +101,19 @@ export function heroText(h) {
     gs.forEach(g => { if (g.name.trim()) line(g.name.trim()); g.items.forEach(it => line('• ' + row(it))); });
   };
   const tabName = k => (h.tabs.names && h.tabs.names[k]) || BASE_TABS.find(t => t[0] === k)[1];
-  const skill = it => `${it.name || '—'}${it.value ? ' ' + pretty(it.value) : ''}${it.mark ? ' ' + '◆'.repeat(it.mark) : ''}`;
+  const pl = ps => (ps || []).filter(x => x.k.trim() || x.v.trim()).map(x => [x.k.trim(), x.v.trim()].filter(Boolean).join(': '));
+  const uses = u => (u ? `заряды ${u.cur}${u.max ? '/' + u.max : ''}${u.note ? ' (' + u.note + ')' : ''}` : '');
+  const skill = it => {
+    const tr = it.cost && it.cost.t ? h.blocks.filter(b => b.type === 'tracks').flatMap(b => b.items).find(t => t.id === it.cost.t) : null;
+    const extra = [...pl(it.params), it.cost ? `цена ${it.cost.n}${tr ? ' ' + (tr.name || TRACK_KINDS[tr.kind].label).toLowerCase() : ''}` : '', uses(it.uses),
+      it.off ? 'не изучено' : it.lvl ? `с ${it.lvl} ур.` : '', (it.tags || []).join(', ')].filter(Boolean);
+    return `${it.name || '—'}${it.value ? ' ' + pretty(it.value) : ''}${it.mark ? ' ' + '◆'.repeat(it.mark) : ''}${extra.length ? ' — ' + extra.join(', ') : ''}`;
+  };
   groups(tabName('skills').toUpperCase(), h.skills, skill);
   (h.lists || []).forEach(l => groups((l.name || 'Список').toUpperCase(), l.groups, skill));
   if (h.bag.money.length) { line(''); line(tabName('bag').toUpperCase()); line('Деньги: ' + h.bag.money.map(m => `${m.value} ${m.name}`.trim()).join(' · ')); }
   groups(h.bag.money.length ? '' : tabName('bag').toUpperCase(), h.bag.groups, it => {
-    const p = it.params.filter(x => x.k.trim() || x.v.trim()).map(x => [x.k.trim(), x.v.trim()].filter(Boolean).join(': '));
+    const p = [...pl(it.params), uses(it.ch)].filter(Boolean);
     return `${it.name || '—'}${it.qty !== 1 ? ' ×' + it.qty : ''}${it.worn ? ' (надето)' : ''}${p.length ? ' — ' + p.join(', ') : ''}`;
   });
   return out.filter((s, i) => !(s === '' && out[i - 1] === '')).join('\n').replace(/\n\n\n+/g, '\n\n').trim();
@@ -253,15 +260,22 @@ export function heroFromTemplate(src) {
   h.portrait = null;
   h.created = h.updated = Date.now();
   h.info = h.info.map(f => ({ ...f, id: uid(), v: '' }));
+  const tmap = {};   // старые id шкал → новые: цена навыка и шкала в группе идут за своей шкалой
   h.blocks.forEach(b => {
     b.id = uid();
     if (b.type === 'stats') b.items.forEach(s => { s.id = uid(); s.value = '10'; s.sub = ''; s.note = ''; });
-    if (b.type === 'tracks') b.items.forEach(t => { t.id = uid(); t.cur = t.kind === 'counter' ? 0 : t.max; t.temp = 0; });
+    if (b.type === 'tracks') b.items.forEach(t => { const nid = uid(); tmap[t.id] = nid; t.id = nid; t.cur = t.kind === 'counter' ? 0 : t.max; t.temp = 0; });
     if (b.type === 'conds') b.items = [];
     if (b.type === 'gear') b.items.forEach(s => { s.id = uid(); s.value = ''; s.sub = ''; s.note = ''; s.ref = ''; });
     if (b.type === 'note') b.text = '';
   });
-  const clearGroups = gs => gs.forEach(g => { g.id = uid(); g.items.forEach(it => { it.id = uid(); it.value = ''; it.mark = 0; it.note = ''; }); });
+  // по образцу: те же записи и поля, значения пустые, заряды полные; цена, «с уровня», метки остаются (это устройство листа)
+  const clearGroups = gs => gs.forEach(g => { g.id = uid(); g.track = tmap[g.track] || ''; g.items.forEach(it => {
+    it.id = uid(); it.value = ''; it.mark = 0; it.note = ''; it.off = false;
+    (it.params || []).forEach(p => { p.id = uid(); p.v = ''; });
+    if (it.uses) it.uses.cur = it.uses.max;
+    if (it.cost) it.cost.t = tmap[it.cost.t] || '';
+  }); });
   clearGroups(h.skills);
   const ids = {};
   h.lists.forEach(l => { const old = 'x:' + l.id; l.id = uid(); ids[old] = 'x:' + l.id; clearGroups(l.groups); });

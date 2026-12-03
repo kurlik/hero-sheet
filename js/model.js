@@ -15,6 +15,7 @@ export function newHero(name = '') {
     bag: { money: [], groups: [] },
     notes: [],               // [{ id, title, text, t, pin }]
     lists: [],               // свои вкладки-списки: [{ id, name, icon, groups }] — как «Навыки»
+    opts: {},                // вид вкладок-списков (1.5.0): { skills: {…}, bag: {…}, 'x:<id>': {…} } — см. LIST_OPTS
     tabs: { order: [], hidden: [], names: {}, colors: {} },   // порядок, скрытые, свои названия и цвета вкладок
     seen: { conds: [] },     // что игрок уже вписывал (подсказки)
     log: [],                 // журнал: [{ t, k, x, a, b }] — что, было, стало
@@ -84,8 +85,12 @@ export function newTrack(kind = 'bar') {
 }
 // plus: малое число — прибавка (большое число показывает сумму) или просто пометка рядом; short — коротко для узкой плитки
 export const newStat = () => ({ id: uid(), name: '', short: '', value: '10', sub: '', plus: true, note: '' });
-export const newSkill = () => ({ id: uid(), name: '', value: '', mark: 0, note: '' });
-export const newItem = () => ({ id: uid(), name: '', qty: 1, note: '', params: [], worn: false });
+// Навык (1.5.0): params — свои поля (Урон, Дистанция…), cost — цена { n, t: id шкалы или '' }, uses — свои заряды,
+// lvl — «с уровня N» (0 — нет), off — «не изучено», tags — свои метки для фильтра
+export const newSkill = () => ({ id: uid(), name: '', value: '', mark: 0, note: '', params: [], cost: null, uses: null, lvl: 0, off: false, tags: [] });
+// Предмет: ch — заряды { cur, max, note } или null; pm — «−»/«+» в строке: null — как во вкладке, true/false — своё
+export const newItem = () => ({ id: uid(), name: '', qty: 1, note: '', params: [], worn: false, ch: null, pm: null });
+export const newUses = () => ({ cur: 3, max: 3, note: '' });
 export const newGroup = (name = '') => ({ id: uid(), name, open: true, items: [] });
 export const newMoney = () => ({ id: uid(), name: '', value: 0 });
 export const newNote = () => ({ id: uid(), title: '', text: '', t: Date.now(), pin: false });
@@ -111,6 +116,77 @@ export function heroTabs(h, all = false) {
     .filter(([k]) => all || k === 'hero' || !t.hidden.includes(k));
 }
 
+
+// ---------- вид вкладок-списков (1.5.0): всё по выбору, по умолчанию как было ----------
+// Каждая настройка — [значение по умолчанию, допустимые значения] (массив) или тип ('bool', 'str', 'num').
+const LIST_COMMON = {
+  sub: ['auto', ['auto', 'note', 'none']],        // вторая строка: поля (иначе описание) · описание · ничего
+  tap: ['open', ['open', 'expand']],              // касание строки: шторка правки · развернуть на месте
+  sort: ['', ['', 'name', 'value', 'mark']],      // показ по порядку: свой · по названию · по числу · отмеченные сверху (порядок в данных не меняется)
+};
+export const LIST_OPTS = {
+  skills: {
+    ...LIST_COMMON,
+    locked: ['dim', ['dim', 'end', 'hide']],      // закрытые («с уровня N», «не изучено»): тусклые · в конце группы · скрыть
+    filter: [true, 'bool'],                       // ряд меток сверху, если метки есть
+    m1: ['', 'str'], m2: ['', 'str'],             // свои подписи отметок ◆ и ◆◆
+    sym: ['◆', ['◆', '●', '★', '✓', '✦']],        // знак отметки
+    uses: ['auto', ['auto', 'pips', 'num']],      // заряды: кружки до 10, иначе число · всегда кружки · всегда число
+  },
+  bag: {
+    ...LIST_COMMON,
+    sort: ['', ['', 'name', 'value', 'worn']],
+    qty: ['big', ['big', 'small']],               // количество крупно золотом · мелко «×N» (как в 1.4)
+    one: [false, 'bool'],                         // писать и «1»
+    pm: [false, 'bool'],                          // «−»/«+» в каждой строке (у предмета можно своё)
+    zero: ['keep', ['keep', 'end', 'hide']],      // закончившиеся (0): на месте · в конце группы · скрыть
+    sum: ['', 'str'],                             // итог по параметру («Вес», «Слоты», «Цена»); '' — нет
+    cap: [0, 'num'],                              // предел итога (грузоподъёмность), 0 — без предела
+    uses: ['auto', ['auto', 'pips', 'num']],
+  },
+};
+export const optsKind = kind => (kind === 'bag' ? 'bag' : 'skills');   // свои вкладки устроены как «Навыки»
+export function listOpts(h, kind) {
+  const def = LIST_OPTS[optsKind(kind)], have = (h && h.opts && h.opts[kind]) || {};
+  const o = {};
+  for (const [k, [d]] of Object.entries(def)) o[k] = have[k] === undefined ? d : have[k];
+  return o;
+}
+function normOpts(kind, x) {
+  const def = LIST_OPTS[optsKind(kind)], o = {};
+  if (!x || typeof x !== 'object') return o;
+  for (const [k, [d, t]] of Object.entries(def)) {
+    const v = x[k];
+    if (v === undefined || v === d) continue;
+    if (Array.isArray(t) ? t.includes(v) : t === 'bool' ? typeof v === 'boolean' : t === 'str' ? typeof v === 'string' : Number.isFinite(Number(v))) {
+      o[k] = t === 'str' ? v.slice(0, 30) : t === 'num' ? Math.max(0, Math.min(99999, Math.round(Number(v)))) : v;
+    }
+  }
+  return o;
+}
+// Заряды { cur, max, note } у вещи и навыка: кружки до 10, иначе число
+export const normUses = u => (u && typeof u === 'object' ? { cur: Math.max(0, Math.min(999, Math.round(Number(u.cur)) || 0)), max: Math.max(0, Math.min(999, Math.round(Number(u.max)) || 0)), note: typeof u.note === 'string' ? u.note.slice(0, 60) : '' } : null);
+// Первое число в строке параметра: «10 фнт» → 10, «0,5» → 0.5, «½» → 0.5; null — числа нет
+export function paramNum(s) {
+  s = String(s || '').replace(/½/g, '.5').replace(/¼/g, '.25').replace(/¾/g, '.75');
+  const m = s.match(/-?\d*[.,]?\d+/);
+  return m ? parseFloat(m[0].replace(',', '.')) : null;
+}
+// Единица — то, что после первого числа («10 фнт» → «фнт»)
+export const paramUnit = s => { const m = String(s || '').match(/\d\s*([^\d\s,.;/()]{1,8})/); return m ? m[1] : ''; };
+// Уровень героя числом (строка профиля «Уровень»); null — уровня нет
+export function heroLevel(h) {
+  const f = (h.info || []).find(x => /^\s*(уровень|ур\.?|lvl|lv|level)\s*$/i.test(x.k));
+  const n = f ? parseInt(f.v, 10) : NaN;
+  return Number.isFinite(n) ? n : null;
+}
+// Навык закрыт: «не изучено» или уровень героя меньше нужного (без уровня в профиле — не закрыт)
+export function skillLocked(h, it) {
+  if (it.off) return true;
+  if (!it.lvl) return false;
+  const lv = heroLevel(h);
+  return lv !== null && lv < it.lvl;
+}
 
 // ---------- проверка данных (из файла или старой версии) ----------
 const str = (x, max = 4000) => (typeof x === 'string' ? x : x == null ? '' : String(x)).slice(0, max);
@@ -159,17 +235,26 @@ export function normalizeHero(h) {
   // внутри шапки может жить только существующий блок «Состояния»
   const hd = out.blocks.find(b => b.type === 'head');
   if (hd && !out.blocks.some(b => b.id === hd.inner && b.type === 'conds')) hd.inner = '';
-  const group = (g, item) => ({ id: id(g.id), name: str(g.name, 60), open: g.open !== false, color: col(g.color), items: arr(g.items).map(item) });
-  const skill = s => ({ id: id(s.id), name: str(s.name, 80), value: str(s.value, 20), mark: Math.min(2, Math.max(0, num(s.mark))), note: str(s.note, 8000), color: col(s.color) });
+  // группа: nosum — не считать в общий итог сумки (сумка хранения, конь); track — шкала у заголовка (навыки)
+  const group = (g, item) => ({ id: id(g.id), name: str(g.name, 60), open: g.open !== false, color: col(g.color), nosum: !!g.nosum,
+    track: typeof g.track === 'string' && /^[\w-]{1,40}$/.test(g.track) ? g.track : '', items: arr(g.items).map(item) });
+  const params = x => arr(x).slice(0, 30).map(pp => ({ id: id(pp.id), k: str(pp.k, 40), v: str(pp.v, 200) }));
+  const skill = s => ({ id: id(s.id), name: str(s.name, 80), value: str(s.value, 20), mark: Math.min(2, Math.max(0, num(s.mark))), note: str(s.note, 8000), color: col(s.color),
+    params: params(s.params),
+    cost: s.cost && typeof s.cost === 'object' && num(s.cost.n) > 0 ? { n: Math.min(999, num(s.cost.n)), t: typeof s.cost.t === 'string' && /^[\w-]{0,40}$/.test(s.cost.t) ? s.cost.t : '' } : null,
+    uses: normUses(s.uses), lvl: Math.max(0, Math.min(99, num(s.lvl))), off: !!s.off,
+    tags: [...new Set(arr(s.tags).map(t => str(t, 24).trim()).filter(Boolean))].slice(0, 8) });
   out.skills = arr(h.skills).map(g => group(g, skill));
   const bag = h.bag || {};
   out.bag.money = arr(bag.money).map(m => ({ id: id(m.id), name: str(m.name, 20), value: num(m.value), color: col(m.color) }));
   out.bag.groups = arr(bag.groups).map(g => group(g, it => ({
     id: id(it.id), name: str(it.name, 80), qty: Math.max(0, num(it.qty, 1)), note: str(it.note, 8000),
-    params: arr(it.params).map(pp => ({ id: id(pp.id), k: str(pp.k, 40), v: str(pp.v, 200) })),
-    worn: !!it.worn, color: col(it.color),
+    params: params(it.params),
+    worn: !!it.worn, color: col(it.color), ch: normUses(it.ch), pm: it.pm === true ? true : it.pm === false ? false : null,
   })));
   out.lists = arr(h.lists).slice(0, 12).map(l => ({ id: id(l.id), name: str(l.name, 30), icon: typeof l.icon === 'string' && /^[a-z0-9-]{1,30}$/.test(l.icon) ? l.icon : 'scroll-text', groups: arr(l.groups).map(g => group(g, skill)) }));
+  out.opts = {};
+  Object.entries(h.opts && typeof h.opts === 'object' ? h.opts : {}).forEach(([k, v]) => { if (TAB_ID(k) && k !== 'hero' && k !== 'notes') { const o = normOpts(k, v); if (Object.keys(o).length) out.opts[k] = o; } });
   const tb = h.tabs || {};
   const names = {};
   Object.entries(tb.names && typeof tb.names === 'object' ? tb.names : {}).forEach(([k, v]) => { if (TAB_ID(k) && str(v, 30).trim()) names[k] = str(v, 30); });

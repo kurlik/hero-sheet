@@ -5,7 +5,7 @@ import { hero, change, openSheet, pushPage, backPage, closeSheet, buzz, toast } 
 import {
   Icon, Frame, Field, AutoText, Empty, Grip, ColorPick, moveIn, registerSheet, primeKeyboard, useAutoFocus, useWidth, remPx, tileCols,
 } from './ui.js';
-import { newSlot, tn } from './model.js';
+import { newSlot, tn, listOpts } from './model.js';
 
 const findBlock = (h, bid) => h.blocks.find(b => b.id === bid);
 const findSlot = (h, bid, sid) => { const b = findBlock(h, bid); return b && b.items ? b.items.find(x => x.id === sid) : null; };
@@ -16,6 +16,8 @@ export function bagItem(h, ref) {
   return null;
 }
 const slotValue = (h, s) => { const r = bagItem(h, s.ref); return (r && r.it.name.trim()) || s.value.trim(); };
+// Количество предмета из сумки в слоте (1.5.0): «Стрелы ×18»; «1» — только если во вкладке «Сумка» так выбрано
+const slotQty = (h, s) => { const r = bagItem(h, s.ref); return r && (r.it.qty !== 1 || listOpts(h, 'bag').one) ? html`<span class=${'gear-q num' + (r.it.qty === 0 ? ' zero' : '')}>×${r.it.qty}</span>` : null; };
 
 // Подсказки слотов — только подсказки, лист остаётся пустым, пока игрок сам не выберет
 const SLOTS = {
@@ -62,7 +64,7 @@ export function GearBody({ b, edit }) {
             <div class="tile-cell" data-dg key=${s.id}>
               <button class=${'tile gear-tile' + (v ? '' : ' unset') + tn(s.color)} onClick=${() => open(s)} aria-label=${`${s.name || 'Слот'}: ${v || 'пусто'}`}>
                 <span class="tile-l">${s.name || 'Слот'}</span>
-                <span class="gt-v">${v || 'пусто'}</span>
+                <span class="gt-v">${v || 'пусто'}${slotQty(h, s)}</span>
                 ${s.sub ? html`<span class="tile-s">${s.sub}</span>` : null}
               </button>
               ${edit ? html`<div class="tile-edit"><${Grip} onDrop=${onDrop} grid=${true} /><button class="icon-btn danger sm" aria-label="Удалить слот" onClick=${() => rm(s)}><${Icon} n="x" /></button></div>` : null}
@@ -80,7 +82,7 @@ export function GearBody({ b, edit }) {
           <div class=${'row gear-row' + tn(s.color)} data-dg key=${s.id}>
             <button class="row-main" onClick=${() => open(s)} aria-label=${`${s.name || 'Слот'}: ${v || 'пусто'}`}>
               <span class="gear-k">${s.name || 'Слот'}</span>
-              <span class=${'gear-v' + (v ? '' : ' unset')}>${s.ref && bagItem(h, s.ref) ? html`<${Icon} n="backpack" cls="gear-ref" />` : null}${v || 'пусто'}</span>
+              <span class=${'gear-v' + (v ? '' : ' unset')}>${s.ref && bagItem(h, s.ref) ? html`<${Icon} n="backpack" cls="gear-ref" />` : null}${v || 'пусто'}${slotQty(h, s)}</span>
               ${s.sub ? html`<span class="gear-s">${s.sub}</span>` : null}
             </button>
             ${edit ? html`<div class="tile-edit row-edit"><${Grip} onDrop=${onDrop} /><button class="icon-btn danger sm" aria-label="Удалить слот" onClick=${() => rm(s)}><${Icon} n="x" /></button></div>` : null}
