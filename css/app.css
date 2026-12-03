@@ -1,6 +1,6 @@
 /* Лист героя — стили. Размеры шрифта только в rem. */
 
-/* ---------- шрифты (Inter — интерфейс, Cormorant Garamond — заголовки; оба OFL) ---------- */
+/* ---------- шрифты (Inter — интерфейс, Cormorant Garamond — имя и крупные заголовки, Spectral SC — подписи блоков; все OFL) ---------- */
 @font-face { font-family: 'Inter'; font-style: normal; font-weight: 400 700; font-display: swap;
   src: url(../fonts/inter-cyr.woff2) format('woff2'); unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116; }
 @font-face { font-family: 'Inter'; font-style: normal; font-weight: 400 700; font-display: swap;
@@ -9,6 +9,10 @@
   src: url(../fonts/cormorant-cyr.woff2) format('woff2'); unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116; }
 @font-face { font-family: 'Cormorant'; font-style: normal; font-weight: 300 700; font-display: swap;
   src: url(../fonts/cormorant-lat.woff2) format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+@font-face { font-family: 'Spectral SC'; font-style: normal; font-weight: 600; font-display: swap;
+  src: url(../fonts/spectral-cyr.woff2) format('woff2'); unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116; }
+@font-face { font-family: 'Spectral SC'; font-style: normal; font-weight: 600; font-display: swap;
+  src: url(../fonts/spectral-lat.woff2) format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
 
 /* ---------- цвета ---------- */
 :root, :root[data-theme="dark"] {
@@ -53,6 +57,7 @@
 :root {
   --font: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   --serif: 'Cormorant', 'Cormorant Garamond', Georgia, 'Times New Roman', serif;
+  --caps: 'Spectral SC', 'Cormorant', Georgia, serif;   /* подписи блоков: мелкие засечки, читаются на малом размере (1.2.0) */
   --r: 14px; --r-l: 22px;
   --tb-h: calc(48px + env(safe-area-inset-top));   /* тонкая строка сверху (1.2.0: была 56) */
   --gut: max(16px, env(safe-area-inset-left));
@@ -230,7 +235,7 @@ html.wide, html.wide body { height: 100%; overflow: hidden; }
   overflow: hidden; text-overflow: ellipsis; box-shadow: var(--shadow); pointer-events: none;
 }
 .blk-h { display: flex; align-items: center; gap: 10px; min-height: 36px; margin-bottom: 8px; }
-.blk-t { display: flex; align-items: center; margin: 0; min-width: 0; max-width: 72%; font: 700 1rem/1.2 var(--serif); letter-spacing: .14em; text-transform: uppercase; color: var(--gold); }
+.blk-t { display: flex; align-items: center; margin: 0; min-width: 0; max-width: calc(100% - 60px); font: 600 1.09375rem/1.2 var(--caps); letter-spacing: .08em; text-transform: uppercase; color: var(--gold); }
 .blk-t::before { content: '◆'; flex: none; display: inline-block; font-size: .55em; margin-right: .7em; transform: translateY(-.2em); opacity: .75; }
 .blk-tb { min-width: 0; min-height: 36px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: inherit; letter-spacing: inherit; text-transform: inherit; color: inherit; text-align: left; }
 .blk-line { flex: 1; min-width: 12px; height: 1px; background: linear-gradient(90deg, var(--gold-line), transparent); opacity: .7; }
@@ -254,7 +259,7 @@ html.wide, html.wide body { height: 100%; overflow: hidden; }
 @container (max-width: 260px) {
   /* узкий блок: название в две строки по слогам, а не «СОСТ…» (1.2.0) */
   .blk-tt { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; white-space: normal; overflow-wrap: break-word; -webkit-hyphens: auto; hyphens: auto; line-height: 1.15; padding: 3px 0; }
-  .blk-t { letter-spacing: .03em; font-size: .875rem; max-width: none; flex: 1; }
+  .blk-t { letter-spacing: .03em; font-size: .9375rem; max-width: none; flex: 1; }
   .blk-t::before { display: none; }
   .blk-line { display: none; }
   .blk-h { gap: 4px; }
@@ -351,12 +356,12 @@ html.wide, html.wide body { height: 100%; overflow: hidden; }
 .add-row:active { background: var(--s2); }
 .groups { display: flex; flex-direction: column; gap: 20px; }
 .grp-h { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 40px; margin-bottom: 6px; text-align: left; }
-.grp-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 700 1rem/1.2 var(--serif); letter-spacing: .12em; text-transform: uppercase; color: var(--gold); }
+.grp-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 600 1.09375rem/1.2 var(--caps); letter-spacing: .08em; text-transform: uppercase; color: var(--gold); }
 .grp-n { flex: none; font-size: .75rem; font-weight: 600; color: var(--tx-3); font-variant-numeric: tabular-nums; }
 .grp-chev { color: var(--tx-3); transition: transform .2s; width: 1.125rem; height: 1.125rem; }
 .grp.closed .grp-chev { transform: rotate(-90deg); }
 .grp-h.edit { gap: 4px; }
-.grp-in { flex: 1; min-width: 0; font: 700 1rem var(--serif); letter-spacing: .08em; text-transform: uppercase; color: var(--gold); }
+.grp-in { flex: 1; min-width: 0; font: 600 1.09375rem var(--caps); letter-spacing: .08em; text-transform: uppercase; color: var(--gold); }
 html.editing .grp { padding: 6px 8px 8px; margin: 0 -8px; border: 1px dashed var(--gold-line); border-radius: 16px; }
 
 /* поиск */
@@ -959,7 +964,7 @@ button.tab-ic.on { box-shadow: inset 0 0 0 1px var(--gold-line); }
 /* ---------- лист текстом, вставить списком ---------- */
 .as-text { height: min(56vh, 520px); overflow-y: auto; white-space: pre-wrap; font: .8125rem/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
 .paste-prev { margin-top: 12px; }
-.pp-g { padding: 10px 14px 2px; font: 700 .875rem/1.2 var(--serif); letter-spacing: .1em; text-transform: uppercase; color: var(--gold); }
+.pp-g { padding: 10px 14px 2px; font: 600 .9375rem/1.2 var(--caps); letter-spacing: .08em; text-transform: uppercase; color: var(--gold); }
 .pp-r { min-height: 40px; padding: 6px 14px; gap: 10px; }
 .pp-r .row-t { flex: 1; min-width: 0; }
 .pp-v { flex: none; font-weight: 700; color: var(--tx-2); font-variant-numeric: tabular-nums; }
@@ -977,7 +982,7 @@ button.tab-ic.on { box-shadow: inset 0 0 0 1px var(--gold-line); }
 .gl-top { flex: none; display: flex; align-items: center; gap: 8px; min-height: var(--tb-h); padding: env(safe-area-inset-top) calc(var(--gut-r) - 8px) 0 var(--gut); border-bottom: 1px solid var(--line); background: var(--bar-bg); }
 .gl-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 700 1.5rem/1.1 var(--serif); }
 .gl-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; width: 100%; max-width: 760px; margin: 0 auto; padding: 16px var(--gut-r) calc(28px + env(safe-area-inset-bottom)) var(--gut); display: flex; flex-direction: column; gap: 22px; }
-.gl-cap { margin: 0 0 10px; font: 700 .9375rem/1.2 var(--serif); letter-spacing: .14em; text-transform: uppercase; color: var(--gold); }
+.gl-cap { margin: 0 0 10px; font: 600 1.0625rem/1.2 var(--caps); letter-spacing: .08em; text-transform: uppercase; color: var(--gold); }
 .glance .trk { padding: 12px 14px; }
 .glance .trk-pm { width: 48px; height: 48px; border-radius: 14px; }
 .glance .trk-pm .ic { width: 1.5rem; height: 1.5rem; }

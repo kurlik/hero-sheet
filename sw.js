@@ -1,5 +1,5 @@
 /* Лист героя: офлайн и обновления. Файл собирает tools/build.py — руками не править. */
-const VERSION = 'lh-1.2.0-add21a79d7';
+const VERSION = 'lh-1.2.0-fc0d47897a';
 const PORTRAITS = 'lh-portraits-1';
 const CORE = [
   './',
@@ -26,7 +26,9 @@ const CORE = [
   './fonts/cormorant-cyr.woff2',
   './fonts/cormorant-lat.woff2',
   './fonts/inter-cyr.woff2',
-  './fonts/inter-lat.woff2'
+  './fonts/inter-lat.woff2',
+  './fonts/spectral-cyr.woff2',
+  './fonts/spectral-lat.woff2'
 ];
 
 self.addEventListener('install', e => {
