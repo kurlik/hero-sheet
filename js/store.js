@@ -7,7 +7,8 @@ const K_HERO = 'lh:hero:';
 const FILE_APP = 'hero-sheet';
 
 // undoBar — ↶ ↷ в верхней строке; dense — плотная укладка блоков; compact — плотнее отступы; kpPlus — «+» на цифровой панели; free — свободная расстановка (1.4.0)
-const DEFAULT_SETTINGS = { theme: 'dark', scale: 1, wake: false, vib: true, undoBar: false, dense: false, compact: false, kpPlus: false, free: false };
+// 1.7.0: editOne — в правке ручки и крестики только у блока, которого коснулся, удаление блока с вопросом; fullLabels — подписи целиком, без капители и «…»
+const DEFAULT_SETTINGS = { theme: 'dark', scale: 1, wake: false, vib: true, undoBar: false, dense: false, compact: false, kpPlus: false, free: false, editOne: false, fullLabels: false };
 
 export const S = {
   index: { v: 1, order: [], active: null, settings: { ...DEFAULT_SETTINGS }, backup: 0, persist: null },
@@ -315,6 +316,16 @@ export function deleteHero(id) {
     hideToast();
     touchIndex();
   });
+}
+// М4 (1.7.0): пустой новый герой, которого закрыли не тронув, — убрать молча и вернуться к прежнему
+export function dropHero(id, back) {
+  if (!S.heroes[id]) return;
+  delete S.heroes[id];
+  const pos = S.index.order.indexOf(id);
+  if (pos >= 0) S.index.order.splice(pos, 1);
+  S.index.active = back && S.heroes[back] ? back : S.index.order[0] || null;
+  dirty.add(id);
+  touchIndex();
 }
 export function moveHero(from, to) {
   const o = S.index.order;

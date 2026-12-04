@@ -175,8 +175,16 @@ export function Toggle({ on, onChange, label, hint }) {
 
 // Выбор цвета (1.3.0): «без цвета» (или «как у блока») и 12 цветов палитры. Цвета заданы парами для двух тем —
 // текст на подкрашенном читается всегда. none: подпись пустого кружка; null — пустого нет (у шкалы цвет есть всегда).
-export function ColorPick({ value, onChange, label = 'Цвет', none = 'Без цвета', hint }) {
+export function ColorPick({ value, onChange, label = 'Цвет', none = 'Без цвета', hint, fold = false }) {
+  const [open, setOpen] = useState(!fold);
   const pick = c => () => { buzz(); onChange(c); };
+  // С7 (1.7.0): в шторках навыка и предмета палитра свёрнута в одну строку, кружки — по касанию
+  if (!open) return html`
+    <button class="field cp-fold" aria-expanded="false" onClick=${() => setOpen(true)}>
+      <span class="field-l">${label}</span>
+      <span class=${'cp-cur' + (value ? ' c-' + value : '')}><i></i>${value ? COLOR_NAMES[value] || value : none}</span>
+      <${Icon} n="chevron-right" />
+    </button>`;
   return html`
     <div class="field color-pick"><span class="field-l">${label}<span class="cp-now"> · ${value ? COLOR_NAMES[value] || value : none}</span></span>
       <div class="swatches" role="group" aria-label=${label}>
